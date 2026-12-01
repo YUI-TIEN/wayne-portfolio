@@ -9,7 +9,8 @@ Four locales: `en` (default), `zh-tw`, `ja`, `ko`.
 ## Commands
 
 - `npm run dev` — Vite dev server
-- `npm run build` — typecheck (`tsc -b`) → vite build → prerender every route in `seoData.mjs`
+- `npm run build` — typecheck (`tsc -b`) → vite build → **separate** vite build
+  of `/play/` (`vite.play.config.ts`) → prerender every route in `seoData.mjs`
   (puppeteer) → regenerate `dist/sitemap.xml` → **SEO sync check** (fails the
   build on any contract drift; see SYNC CONTRACTS)
 - `npm run check:seo` — SEO sync check alone (needs a prior build for the dist
@@ -93,6 +94,18 @@ A change is NOT done until, in this order:
 - **Perf patterns** (do not regress): lazy `ProjectPage`, per-locale copy
   chunks, function `manualChunks` (react-vendor / gsap), non-blocking Google
   Fonts in `index.html`, rAF loops stop when idle/offscreen.
+- **`/play/` — "The Stack"** (work in progress; will replace the home page
+  when every floor is done): a first-person, 1-bit dithered three.js game.
+  Entry `play/index.html` (`noindex`), code in `src/play/` — `engine/`
+  (dither renderer, input, player, kit, audio, save), `floors/` (one module
+  per floor; `lobby.ts`, `deployBay.ts` = L4/OpenClaw), `i18n.ts` (en +
+  zh-tw only). It is **built by its own config** into `dist/play/` +
+  `dist/play-assets/`. Never add it as a second `input` to `vite.config.ts`:
+  a multi-entry build re-chunks the site and left the OpenClaw case study
+  rendering blank. Game text must retell the site copy factually (same source
+  files as the case studies); no confidential MorphusAI material. The art is
+  1-bit dithering in an original setting: do not imitate a specific existing
+  game's look.
 
 ## SYNC CONTRACTS — enforced by `scripts/check-seo-sync.mjs` at build
 
