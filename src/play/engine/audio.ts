@@ -1,0 +1,46 @@
+// Every sound is synthesized on the fly; there are no audio files. Off by default.
+
+type Wave = OscillatorType
+
+let shared: AudioContext | null = null
+/** One AudioContext for effects and music. Created lazily (browsers need a gesture first). */
+export function audioCtx(): AudioContext | null {
+  try {
+    shared = shared ?? new AudioContext()
+    if (shared.state === 'suspended') void shared.resume()
+    return shared
+  } catch {
+    return null
+  }
+}
+
+export class Sfx {
+  on = false
+
+  private tone(f: number, dur: number, type: Wave = 'square', vol = 0.05, slide = 0, delay = 0) {
+    if (!this.on) return
+    const ctx = audioCtx()
+    if (!ctx) return
+    try {
+      const t0 = ctx.currentTime + delay
+      const o = ctx.createOscillator(), g = ctx.createGain()
+      o.type = type
+      o.frequency.setValueAtTime(f, t0)
+      if (slide) o.frequency.linearRampToValueAtTime(Math.max(30, f + slide), t0 + dur)
+      g.gain.setValueAtTime(vol, t0)
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
+      o.connect(g).connect(ctx.destination)
+      o.start(t0); o.stop(t0 + dur + 0.02)
+    } catch { /* audio unavailable */ }
+  }
+
+  pick() { this.tone(520, 0.06); this.tone(780, 0.08, 'square', 0.05, 0, 0.06) }
+  ok() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.1, 'square', 0.045, 0, i * 0.07)) }
+  block() { this.tone(196, 0.12, 'square', 0.06); this.tone(147, 0.25, 'square', 0.06, 0, 0.1) }
+  bad() { this.tone(140, 0.35, 'sawtooth', 0.07, -80) }
+  step() { this.tone(70 + Math.random() * 20, 0.035, 'triangle', 0.04) }
+  ach() { [880, 1174, 1568].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.05, 0, i * 0.08)) }
+  radio() { this.tone(1400, 0.03, 'square', 0.025); this.tone(900, 0.04, 'square', 0.02, 0, 0.04) }
+  lift() { this.tone(110, 0.9, 'triangle', 0.05, 60) }
+  ui() { this.tone(660, 0.04, 'square', 0.03) }
+}

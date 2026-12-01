@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Work in progress: keep the game out of search results until it replaces the home page. -->
+    <meta name="robots" content="noindex" />
+    <title>The Stack · Yui (Wayne) Tien</title>
+    <meta name="description" content="A first-person, 1-bit walk through the projects of Yui (Wayne) Tien, Forward Deployed Engineer at MorphusAI." />
+    <meta name="theme-color" content="#130f0c" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil:wght@600;800&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;600&display=swap" />
+  </head>
+  <body>
+    <canvas id="view" aria-label="First-person view"></canvas>
+
+    <div id="hud" hidden>
+      <div id="status" class="frame">
+        <div class="bar"><span class="code" id="floorCode"></span><span class="title" id="floorTitle"></span></div>
+        <div class="body">
+          <div class="row" id="statRow"></div>
+          <div id="steps"></div>
+          <div id="objective"><span class="label"><span class="arrow">▶</span> <span data-t="objective"></span></span><span class="o" id="objText"></span></div>
+        </div>
+      </div>
+      <div id="rail"></div>
+      <div id="tools">
+        <button id="bSkip" type="button" data-t="skipToFile"></button>
+        <button id="bPause" type="button" data-t="menu"></button>
+      </div>
+      <div id="crosshair"></div>
+      <div id="prompt" hidden></div>
+      <div id="clickHint" hidden><kbd data-t="click"></kbd> <span data-t="clickToLook"></span></div>
+      <div id="peek"></div>
+      <div id="hand" class="frame ticket" hidden>
+        <div class="bar"><span data-t="inHand"></span><span class="tag">REQ</span></div>
+        <div class="body">
+          <span class="req" id="handReq"></span>
+          <span class="meta" data-t="inHandHint"></span>
+        </div>
+      </div>
+      <div id="radio" class="frame" hidden aria-live="polite">
+        <div class="bar"><span class="sig" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span data-t="radioFrom"></span><span class="ch" data-t="radioChannel"></span></div>
+        <div class="body"><span id="radioText"></span><span class="caret" aria-hidden="true"></span></div>
+      </div>
+      <div id="toasts" aria-live="polite"></div>
+      <div id="touch" hidden>
+        <div id="stick"><div id="knob"></div></div>
+        <button id="act" type="button" data-t="use"></button>
+      </div>
+    </div>
+
+    <div class="overlay" id="title" hidden>
+      <div class="sheet">
+        <span class="label" data-t="titleEyebrow"></span>
+        <h1>THE<br />STACK</h1>
+        <p class="lede" data-t="titleLede"></p>
+        <div class="keys" id="keys"></div>
+        <div class="actions">
+          <button class="primary" id="bPlay" type="button"></button>
+          <span class="seg" id="langSeg"></span>
+          <button id="bSound" type="button"></button>
+        </div>
+        <p class="fine"><span data-t="readerPrompt"></span> <a id="readerLink" href="/en/" data-t="readerLink"></a></p>
+      </div>
+    </div>
+
+    <div class="overlay" id="sheet" hidden>
+      <div class="sheet" id="sheetBody"></div>
+    </div>
+
+    <div id="fade"></div>
+    <noscript><p style="padding:24px;color:#ff8a4c;background:#130f0c">This game needs JavaScript. The text version of the site is at <a href="/en/">waynetien.com/en/</a>.</p></noscript>
+    <script type="module" src="/src/play/main.ts"></script>
+  </body>
+</html>
