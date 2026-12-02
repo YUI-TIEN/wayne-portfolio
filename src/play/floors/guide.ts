@@ -97,13 +97,15 @@ const en: Record<FloorId, Guide> = {
     ],
   },
   l4: {
-    par: 240,
+    par: 300,
     why: 'Every message here makes an agent do something. A few of them must never happen.',
     steps: [
-      { name: 'Route the requests', how: 'MEMORY, MODEL or TOOLS. If any part breaks a rule, GUARD. You can throw from afar.', hint: 'Ask what it needs: something remembered, something written, or something done. If it skips a safeguard, it goes to GUARD.' },
-      { name: 'Context loss', how: 'The bay rebooted and forgot every sign. Follow the links to rebuild it.', hint: 'Ignore the blank signs. Discs are the archive, the floating core writes, the shelves do things, the barred gate says no.', boss: true },
+      { name: 'One stop each', how: 'Catch a crate, throw it into the machine it shows. When it comes back, throw it through the ring.', hint: 'The sign on the crate matches the sign over a machine. You can throw from across the room.' },
+      { name: 'Two stops', how: 'Crates need several machines now. Read them too: rule breakers go to GUARD.', hint: 'While one machine works, start the next crate. Skipping approval, notice, scope or checks means GUARD.' },
+      { name: 'Full load', how: 'Three stops, short tempers, and machines that jam. Hit those.', hint: 'Look at the strip on top: the shortest bar first. A jammed machine needs three hits up close.' },
+      { name: 'Context loss', how: 'The bay forgot every sign. Work from what the machines look like.', hint: 'Discs are the archive, the floating core writes, the shelves do things, the barred gate says no.', boss: true },
     ],
-    mistake: 'Sending a request to the wrong machine, letting a rule breaker through, or letting the belt fill up.', done: 'Twelve requests routed, and all four stations remembered.', minutes: '4',
+    mistake: 'The wrong machine, a rule breaker that runs, a safe one crushed, or a request nobody answered in time.', done: 'Every reply sent, and all four machines remembered.', minutes: '5',
     result: ['Everything went where it belonged, and nothing ran that should not have.', 'A few went astray. Nothing that could not be undone.', 'The floor is running again. The incident log is longer than it was this morning.'],
     notes: [
       ['The interface', 'I manage three to five projects at once from a phone. The place I work is a conversation, not an IDE.'],
@@ -218,13 +220,15 @@ const zh: Record<FloorId, Guide> = {
     ],
   },
   l4: {
-    par: 240,
+    par: 300,
     why: '這裡每一則訊息都會讓 agent 去做一件事。其中有幾件，絕對不能發生。',
     steps: [
-      { name: '分派請求', how: 'MEMORY、MODEL 或 TOOLS；只要有一部分違規就送 GUARD。離得遠可以用丟的。', hint: '問它需要什麼：想起一件事、寫一段東西，還是動手做一件事？想跳過把關的，就送 GUARD。' },
-      { name: '失憶霧', how: '機器重開，忘了每塊站牌。跟著連結把它找回來。', hint: '別管空白的站牌。圓盤是檔案庫，懸浮的核心會寫東西，架子負責動手，有橫桿的門負責說不。', boss: true },
+      { name: '一站就好', how: '接住箱子，丟進它畫的那台機器。吐回來之後，丟回圓環送出去。', hint: '箱子上的符號，跟機器上方的大符號是一樣的。隔著整個房間也能丟。' },
+      { name: '兩站', how: '現在一箱要過好幾台。順便讀內容：違規的丟 GUARD。', hint: '一台在跑的時候，先去弄下一箱。想跳過核准、通知、範圍或檢查的，就是 GUARD。' },
+      { name: '滿載', how: '三站、沒耐心的客人，還有會卡住的機器。卡住就敲。', hint: '看最上面那排單：時間條最短的先做。卡住的機器要走近敲三下。' },
+      { name: '失憶霧', how: '機器重開，站牌全忘了。靠機器的樣子來認。', hint: '圓盤是檔案庫，懸浮的核心會寫東西，架子負責動手，有橫桿的門負責說不。', boss: true },
     ],
-    mistake: '把請求送錯機器、放違規的請求過去，或讓輸送帶塞滿。', done: '送完十二個請求，四個工作站都想起來了。', minutes: '4',
+    mistake: '送錯機器、讓違規的跑下去、砸掉沒問題的，或讓人等到放棄。', done: '所有回覆送出，四台機器都想起來了。', minutes: '5',
     result: ['每件事都去了該去的地方，不該跑的一件都沒跑。', '有幾件走錯路，但都還救得回來。', '這層又動起來了，只是事故紀錄比早上長了不少。'],
     notes: [
       ['工作介面', '我用手機就能同時管三到五個專案。我工作的地方是一段對話，不是 IDE。'],

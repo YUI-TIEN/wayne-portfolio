@@ -251,28 +251,21 @@ const solve = {
     }
   },
   async l4() {
-    const station = { MEMORY: [-8, -4], MODEL: [8, -4], TOOLS: [-8, 5], GUARD: [8, 5] }
-    const go = async (key) => {
-      const ok = await page.evaluate(([x, z]) => { const g = window.stack; const m = g.kit.interact.find((o) => { const p = o.getWorldPosition(g.player.pos.clone()); return Math.abs(p.x - x) < 2 && Math.abs(p.z - z) < 0.5 }); return window.T.aim(m) }, station[key])
-      if (!ok) throw new Error('station ' + key + ' unreachable')
-      await frames(); await page.keyboard.press('KeyE'); await frames()
-    }
-    for (let n = 0; n < 12; n++) {
-      await until(() => window.stack.kit.interact.some((m) => /^\[.*(Pick up|拿起)/.test(window.T.label(m)) && m.getWorldPosition(window.stack.player.pos.clone()).z > -8), 'a request')
-      await use(zh ? '拿起請求' : 'Pick up request')
-      const key = await answer('held')
-      if (n % 2) await toss(key); else await go(key)
-      if (n === 5) await shot('l4-throw')
-    }
-    const frag = zh ? { MEMORY: '昨天的 session', MODEL: 'PR 說明草稿', TOOLS: '那次測試', GUARD: '沒人核准' } : { MEMORY: "yesterday's session", MODEL: 'PR draft', TOOLS: 'the test run', GUARD: 'nobody approved' }
-    await sleep(1500); await shot('l4-fog')
-    for (let n = 0; n < 4; n++) {
-      const name = zh ? '記憶碎片' : 'Memory fragment'
-      await until((a) => window.stack.kit.interact.some((m) => window.T.label(m).includes(a) && m.getWorldPosition(window.stack.player.pos.clone()).z > -8), 'a fragment', 60000, name)
-      await use(name)
-      const text = await page.$eval('#handReq', (e) => e.textContent)
-      await go(Object.keys(frag).find((k) => text.includes(frag[k])))
-    }
+    await bot(() => {
+      const g = window.stack, B = window.B, f = JSON.parse(g.floor.answers.field), me = g.player.pos
+      const st = (k) => f.st.find((q) => q.key === k), walk = (x, z, stop) => { const d = Math.hypot(x - me.x, z - me.z); B.hold('KeyW', d > stop); return d <= stop }
+      B.hold('KeyW', false)
+      if (f.held) {
+        if (f.held.bad) { const q = st('GUARD'); return B.look(q.x, q.y, q.z, true) }
+        if (!f.held.next) return B.look(0, 2.5, -11.4, true)
+        const q = st(f.held.next); return B.look(q.x, q.y, q.z, !q.busy && !q.jam)
+      }
+      const jam = f.st.find((q) => q.jam)
+      if (jam) { B.look(jam.x, jam.y, jam.z, walk(jam.x, jam.z, 1.9)); return }
+      if (Math.hypot(me.x, me.z - 1) > 2.5 && !f.crates.length) { B.look(0, 1.6, 1); walk(0, 1, 1); return }
+      const c = f.crates.filter((q) => q.bad || !q.next || !st(q.next).busy).sort((a, b) => a.left - b.left)[0] ?? f.crates[0]
+      return c ? B.look(c.x, c.y, c.z, true) : B.look(0, 1.6, -6)
+    }, 420000, ['l4-a', 12, 'l4-b', 50, 'l4-c', 95, 'l4-fog', 135])
   },
   async l5() {
     const right = zh ? ['都能拿到現在的答案', '照他們自己的專家', '就能自己運作'] : ['returns the current answer', 'their own expert decides', 'from the written steps']
