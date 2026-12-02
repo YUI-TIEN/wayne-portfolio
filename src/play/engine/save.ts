@@ -1,4 +1,4 @@
-import type { AchId, FloorId, Lang, RuleId } from '../i18n'
+import type { AchId, FloorId, Lang } from '../i18n'
 import type { Grain, RenderStyle } from './render'
 
 // Progress lives in this browser only. Storage can be missing or throw
@@ -13,7 +13,12 @@ export interface SaveData {
   grain?: Grain
   style?: RenderStyle
   cleared: FloorId[]
-  rules: RuleId[]
+  /** Operating contracts collected; ids from floors/contracts.ts. */
+  rules: string[]
+  /** Index into PALETTES; all but the first unlock when the six floors are cleared. */
+  palette?: number
+  /** On-call mode: faster timers, unlocked when the six floors are cleared. */
+  oncall?: boolean
   achs: AchId[]
   heard: string[]
   bestBay?: number

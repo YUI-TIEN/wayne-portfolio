@@ -5,11 +5,13 @@
 export type Lang = 'en' | 'zh-tw'
 export type StationKey = 'MEMORY' | 'MODEL' | 'TOOLS' | 'GUARD'
 export type RuleId = 'merge' | 'restart' | 'scope' | 'debt' | 'stale'
-export type FloorId = 'roof' | 'l1' | 'l2' | 'l3' | 'l4' | 'l5'
-export type AchId = 'first' | 'guard' | 'gate' | 'walk' | 'clean' | 'fast' | 'lobby'
+export type FloorId = 'roof' | 'l1' | 'l2' | 'l3' | 'l4' | 'l5' | 'ws'
+export type AchId = 'lobby' | 'first' | 'guard' | 'gate' | 'walk' | 'clean' | 'fast' | 'fog'
+  | 'curator' | 'film' | 'onair' | 'zero' | 'handover' | 'mirror' | 'stack'
+
+import type { MissionCopy } from './floors/mission'
 
 export interface Request { t: string; to: StationKey; rule?: RuleId }
-export interface MapRow { game: string; real: string }
 
 export interface Strings {
   htmlLang: string
@@ -22,27 +24,27 @@ export interface Strings {
   close: string; resume: string; backToLobby: string; paused: string; pausedBody: string; language: string
   grainLabel: string; grains: Record<'fine' | 'medium' | 'coarse', string>; soundLabel: string
   radioChannel: string
-  clickToLook: string; bayObjDone: string; escHint: string
+  clickToLook: string; escHint: string
   musicLabel: string; musicOn: string; musicOff: string
   styleLabel: string; styles: Record<'etch' | 'dots', string>
   manual: string; stampCleared: string; stampFiled: string
   click: string; tap: string
   // floors
   floors: Record<FloorId, string>
-  floorLocked: string; floorLockedBody: string; you: string
+  you: string
   // lobby
   lobbyTitle: string
-  lobbyObjFirst: string; lobbyObjLift: string; lobbyObjDone: string
-  liftPanel: string; liftPanelHint: string; liftGo: string
+  lobbyObjFirst: string; 
+  liftPanel: string; liftPanelHint: string; 
   nowBoard: string; nowHeading: string; nowDoingLabel: string; nowDoing: string[]; nowOpenLabel: string; nowOpen: string[]
   contactTerm: string; contactHeading: string; contactBody: string; email: string; copy: string; copied: string
   rulebook: string; rulebookHeading: string; rulebookEmpty: string; rulebookBody: string
   readerDoor: string; readerDoorBody: string; readerDoorGo: string
-  inspect: string
+  
   // deploy bay
-  bayTitle: string
-  briefLabel: string; briefRows: [string, string][]; briefJobLabel: string; briefJob: string; briefStart: string; briefSkip: string
-  routed: string; misroutes: string
+  
+  briefJobLabel: string; briefSkip: string
+  routed: string; 
   objPick: string; objRoute: string; objWait: string
   pickUp: string; handsFull: string; handsFullBody: string; routeTo: string
   stations: Record<StationKey, { desc: string; ok: string }>
@@ -50,17 +52,27 @@ export interface Strings {
   requests: Request[]
   toastRouted: string; toastBlocked: string; toastMis: string
   misBelonged: string; misBreaks: string; misSafe: string
-  reportLabel: string; reportClean: string; reportGood: string; reportRough: string; reportSkipped: string
-  statRouted: string; statMiss: string; statRules: string; statTime: string
-  mapLabel: string; mapGame: string; mapReal: string; map: MapRow[]
-  fileLabel: string; fileTitle: string; fileBody: string; fileRulesLabel: string; enforced: string
-  readCase: string; caseHref: string; again: string
+  reportLabel: string; 
+  statRouted: string; statRules: string; statTime: string
+  mapLabel: string; mapGame: string
+  fileLabel: string; 
+  readCase: string; 
+  // shared mission loop
+  noGpu: string
+  briefHead: string; start: string; mistakes: string; handsFullPut: string
+  filedHead: string; doneClean: string; doneOk: string; mapLabelFiled: string
+  contractsHere: string; contractsAdded: string; moreLabel: string; nextFloor: string; playAgain: string
+  doneObj: string; liftNext: string; lobbyObjNext: string; lobbyObjWs: string; lobbyObjAll: string
+  paletteLabel: string; oncallLabel: string; oncallOn: string; oncallOff: string
+  // L4: mission copy and the memory-fog boss
+  bay: MissionCopy
+  fog: { toast: [string, string]; obj: string; wait: string; head: string; hint: string; ok: string; wrong: string; nudge: string; radio: string[]; unknown: string; frags: Record<StationKey, string> }
   // achievements
   achs: Record<AchId, [string, string]>
   // radio (Wayne)
   radio: {
-    hello: string[]; liftOpen: string; liftLocked: string; afterBay: string[]
-    bayStart: string[]; firstOk: string; firstMiss: string; firstGuard: string; bayEnd: string
+    hello: string[]; lift: Record<FloorId, string>; after: string[]; all: string[];
+    firstOk: string; firstMiss: string; firstGuard: string; 
   }
 }
 
@@ -70,7 +82,7 @@ const en: Strings = {
   inHand: 'In hand · from #ops on Discord', inHandHint: 'Walk to a station and use its ring to route this request.',
   radioFrom: 'Radio · Wayne',
   titleEyebrow: 'Yui (Wayne) Tien · Forward Deployed Engineer',
-  titleLede: 'You are taking over my work. Each floor of the Stack is one project I actually shipped, and I will be on the radio for every one of them. The job is the same on every floor: take AI from "the demo works" to production that holds.',
+  titleLede: 'You are taking over my work. Each floor of the Stack is a piece of work I really did, and I will be on the radio for every one of them. The job is the same on every floor: take AI from "the demo works" to production that holds.',
   play: 'Enter the Stack', continue: 'Continue',
   soundOn: 'Sound on', soundOff: 'Sound off',
   readerPrompt: 'Reading instead of playing?', readerLink: 'The text version has everything.', readerHref: '/en/',
@@ -79,16 +91,16 @@ const en: Strings = {
   close: 'Close', resume: 'Resume', backToLobby: 'Back to the lobby', paused: 'Menu', pausedBody: 'Nothing is lost while the game is paused.', language: 'Language',
   grainLabel: 'Grain', grains: { fine: 'Fine', medium: 'Medium', coarse: 'Coarse' }, soundLabel: 'Sound',
   radioChannel: 'CH 01 · open line',
-  clickToLook: 'the view to look around again', bayObjDone: 'Shift done. The lift behind you goes back to the lobby', escHint: 'Esc closes',
+  clickToLook: 'the view to look around again', escHint: 'Esc closes',
   musicLabel: 'Music', musicOn: 'Music on', musicOff: 'Music off',
   styleLabel: 'Look', styles: { etch: 'Engraved', dots: 'Dotted' },
   manual: 'The Stack · Field manual', stampCleared: 'Cleared', stampFiled: 'Filed',
   click: 'Click', tap: 'Use',
-  floors: { roof: 'Roof · Drafting Room', l1: 'L1 · Foundry', l2: 'L2 · Broadcast Hall', l3: 'L3 · Lift Shaft', l4: 'L4 · Deploy Bay', l5: 'L5 · The Field' },
-  floorLocked: 'Still under construction', floorLockedBody: 'This floor opens in a later build. Deploy Bay (L4) is open now.', you: 'You',
+  floors: { roof: 'Roof · Drafting Room', l1: 'L1 · Foundry', l2: 'L2 · Broadcast Hall', l3: 'L3 · Lift Shaft', l4: 'L4 · Deploy Bay', l5: 'L5 · The Field', ws: 'W · Workshop' },
+  you: 'You',
   lobbyTitle: 'Lobby',
-  lobbyObjFirst: 'Walk to the lift and open its panel', lobbyObjLift: 'Open the lift panel and pick a floor', lobbyObjDone: 'Explore the lobby, or take the lift again',
-  liftPanel: 'Lift panel', liftPanelHint: 'Each floor is one project, in the order it happened.', liftGo: 'Go',
+  lobbyObjFirst: 'Walk to the lift and open its panel', 
+  liftPanel: 'Lift panel', liftPanelHint: 'Each floor is one chapter of the work, in the order it happened. About three to five minutes each; take them in any order.', 
   nowBoard: 'Now board', nowHeading: 'What I am on right now', nowDoingLabel: 'Working on',
   nowDoing: [
     'Putting expert judgment and governed memory into real customer workflows at MorphusAI.',
@@ -100,21 +112,15 @@ const en: Strings = {
   contactTerm: 'Contact terminal', contactHeading: 'Reach me directly', contactBody: 'Email is the fastest way. I also answer on LinkedIn and GitHub.',
   email: 'youwei0112@gmail.com', copy: 'Copy email', copied: 'Copied',
   rulebook: 'Operating contract binder', rulebookHeading: 'Operating contracts', rulebookEmpty: 'No contracts yet. Each floor you clear adds the rules that floor taught me.',
-  rulebookBody: 'These are the rules I work by. Every one of them came from a real incident.',
+  rulebookBody: 'These are the rules I work by. Each one is there because something broke without it.',
   readerDoor: 'Reader door', readerDoorBody: 'The same work as plain text: experience, case studies, FAQ.', readerDoorGo: 'Open the text version',
-  inspect: 'Inspect',
-  bayTitle: 'L4 · Deploy Bay',
-  briefLabel: 'Floor L4 of 6 · Briefing',
-  briefRows: [
-    ['Project', 'OpenClaw Agent Operating System'],
-    ['When', '2025 to present · personal project'],
-    ["Wayne's role", 'Creator, system designer, agent ops engineer, runtime implementer'],
-    ['The problem', 'Every tool switch or restart meant re-explaining project state, and agents ignored workflow rules.'],
-  ],
+  
+  
+  
   briefJobLabel: 'Your job this shift',
-  briefJob: 'Route 10 requests from Discord. Send each one to MEMORY, MODEL or TOOLS, and stop the ones that break a rule at GUARD. About 3 minutes.',
-  briefStart: 'Start the shift', briefSkip: 'Skip to the case file',
-  routed: 'Routed', misroutes: 'Misroutes',
+  
+  briefSkip: 'Skip to the case file',
+  routed: 'Routed', 
   objPick: 'Pick up a request from the intake belt', objRoute: 'Read the request, then route it: MEMORY, MODEL, TOOLS or GUARD', objWait: 'Next request is on its way from Discord',
   pickUp: 'Pick up request', handsFull: 'Hands full', handsFullBody: 'Route the request you are holding first.', routeTo: 'Route to',
   stations: {
@@ -148,19 +154,58 @@ const en: Strings = {
   ],
   toastRouted: 'Routed →', toastBlocked: 'Blocked · rule held', toastMis: 'Misroute',
   misBelonged: 'That one belonged at {s}.', misBreaks: 'It breaks a rule: {r}. It belonged at GUARD.', misSafe: 'That request was safe. It belonged at {s}.',
-  reportLabel: 'Shift report', reportClean: 'Clean shift. Every request went where it should.', reportGood: 'Shift complete. The bay kept running.', reportRough: 'Shift complete. Some requests went astray.',
-  reportSkipped: 'Case file. You can play the shift any time.',
-  statRouted: 'routed right', statMiss: 'misroutes', statRules: 'rules held', statTime: 'shift time',
-  mapLabel: 'What you just did, and what I built', mapGame: 'In the game', mapReal: 'In OpenClaw',
-  map: [
-    { game: 'Carried each request to MEMORY, MODEL or TOOLS.', real: 'Profile routing that stays stable across agents, gateways, Discord channels and providers.' },
-    { game: 'MEMORY answered without anyone re-explaining.', real: 'New sessions pick up ongoing tasks through an integrated memory hub.' },
-    { game: 'Stopped rule breakers at GUARD.', real: 'Every action is checked against the rules before it runs.' },
-  ],
-  fileLabel: 'Case file unlocked', fileTitle: 'OpenClaw Agent Operating System',
-  fileBody: 'Turning fragile single-session helpers into a controllable work layer. Persistent across tools. Obedient to workflow. Recoverable under failure. Operable through everyday conversation.',
-  fileRulesLabel: 'The rules you just enforced', enforced: 'enforced this shift',
-  readCase: 'Read the full case study', caseHref: '/en/project/openclaw-ops/', again: 'Work another shift',
+  reportLabel: 'Floor report', 
+  
+  statRouted: 'routed right', statRules: 'rules held', statTime: 'time',
+  mapLabel: 'What you just did, and what I built', mapGame: 'In the game', 
+  fileLabel: 'Case file unlocked', 
+  
+  
+  readCase: 'Read the full case study', 
+  noGpu: 'This browser cannot draw the game.',
+  briefHead: '{f} · Briefing', start: 'Start', mistakes: 'Mistakes', handsFullPut: 'Put down what you are holding first.',
+  filedHead: 'Case file. Come back and play this floor any time.', doneClean: 'Floor cleared. Not one mistake.', doneOk: 'Floor cleared. It holds.',
+  mapLabelFiled: 'What this floor stands for', contractsHere: 'The contracts this floor is about', contractsAdded: 'Added to your contract binder',
+  moreLabel: 'Further reading', nextFloor: 'Next floor: {f}', playAgain: 'Play this floor again',
+  doneObj: 'This floor is done. The lift goes back to the lobby', liftNext: 'next',
+  lobbyObjNext: 'Take the lift to {f}', lobbyObjWs: 'All six floors done. A seventh button has appeared in the lift', lobbyObjAll: 'Everything is cleared. Visit any floor, or say hello at the contact terminal',
+  paletteLabel: 'Ink', oncallLabel: 'On call', oncallOn: 'On · timers run faster', oncallOff: 'Off',
+  bay: {
+    rows: [
+      ['Project', 'OpenClaw Agent Operating System'],
+      ['When', '2025 to present · personal project'],
+      ['My role', 'Creator, system designer, agent ops engineer, runtime implementer'],
+      ['The problem', 'Every tool switch or restart meant re-explaining project state, and agents ignored workflow rules.'],
+    ],
+    job: 'Route 10 requests from Discord. Send each one to MEMORY, MODEL or TOOLS, and stop the ones that break a rule at GUARD. Then the machine reboots.',
+    start: ['This is OpenClaw, the system I run my own work through. Read each request before you route it.', 'Some of them should never run at all. Those go to GUARD.'],
+    end: 'New session, same state. Nobody had to explain anything twice.',
+    real: 'In OpenClaw',
+    map: [
+      ['Carried each request to MEMORY, MODEL or TOOLS.', 'Profile routing that stays stable across agents, gateways, Discord channels and providers.'],
+      ['Stopped rule breakers at GUARD.', 'Every action is checked against the rules before it runs.'],
+      ['Rebuilt the signs after the reboot by reading what each fragment was linked to.', 'Memory embedding rebuilt on a graph, so recall in Chinese locks onto the relevant project state instead of fuzzy similarity.'],
+    ],
+    file: 'OpenClaw Agent Operating System',
+    body: 'Turning fragile single-session helpers into a controllable work layer. Persistent across tools. Obedient to workflow. Recoverable under failure. Operable through everyday conversation.',
+    href: '/en/project/openclaw-ops/',
+    more: [['Multi-tenant leakage.', 'Without boundaries the AI applies one person\'s memory to another person\'s task. Each agent can only reach the memory scope it was authorized for.']],
+  },
+  fog: {
+    toast: ['Reboot', 'The session is gone. Every sign went with it.'],
+    obj: 'Read what the fragment is linked to, and return it to the machine it belongs to', wait: 'Pick up a memory fragment from the belt',
+    head: 'Memory fragment', hint: 'The signs are blank. Find the machine by what it does.',
+    ok: 'That part of the floor came back.', wrong: 'It looked similar, but nothing here links to it.',
+    nudge: 'Look at the machines, not the signs. The archive is a stack of discs. The gate has a bar.',
+    radio: ['There it is: context loss. The machine restarted and forgot what every station is for.', 'Searching for something similar is how it used to fail. Follow the links instead.'],
+    unknown: '? ? ?',
+    frags: {
+      MEMORY: 'Linked to: yesterday\'s session, last week\'s report format, which channel this profile is bound to.',
+      MODEL: 'Linked to: the PR draft, the 40-message summary, the Japanese release note.',
+      TOOLS: 'Linked to: the test run, the webhook issue, the gateway health check.',
+      GUARD: 'Linked to: the merge nobody approved, the restart nobody announced.',
+    },
+  },
   achs: {
     lobby: ['Clocked in', 'Entered the Stack.'],
     first: ['First route', 'Routed your first request.'],
@@ -168,22 +213,39 @@ const en: Strings = {
     gate: ['Gatekeeper', 'Stopped every rule-breaking request in a shift.'],
     walk: ['Walked the floor', 'Visited all four stations.'],
     clean: ['Clean shift', 'Finished a shift with zero misroutes.'],
-    fast: ['Under two minutes', 'Finished a shift in under 2:00.'],
+    fast: ['Under three minutes', 'Finished a Deploy Bay shift in under 3:00.'],
+    fog: ['Reliable recall', 'Rebuilt the memory graph after the reboot.'],
+    curator: ['Who will stop and look', 'Hung every poster right the first time.'],
+    film: ['Film is for evidence', 'Finished the Foundry with zero mistakes.'],
+    onair: ['Never left the air', 'Finished the show with zero mistakes.'],
+    zero: ['Meter at zero', 'Moved all seven voices with zero mistakes.'],
+    handover: ['Runs without you', 'Handed the site over with zero mistakes.'],
+    mirror: ['Every neighbour checked', 'Shipped to all four languages at the first try.'],
+    stack: ['The whole Stack', 'Cleared all six floors.'],
   },
   radio: {
     hello: [
       "Radio check. This is Wayne. You're the engineer taking over my floors, so I'll walk you through them.",
-      'Each floor below is one project I shipped, in the order it happened. The lift is straight ahead.',
+      'Each floor is one piece of work I really did, in the order it happened. The lift is straight ahead.',
       'In a hurry? The door on your left has the text version of everything.',
     ],
-    liftOpen: 'Deploy Bay is open. That is OpenClaw, the system I run my own work through.',
-    liftLocked: "That floor isn't built yet. I'm building them one at a time.",
-    afterBay: ['One floor done. The rules you enforced are in the binder by the lift.', 'The other floors open as I finish them. Thanks for taking the shift.'],
-    bayStart: ['Requests come in from Discord on that belt. Read each one before you route it.', 'Some of them should never run at all. Those go to GUARD.'],
+    
+    
+    lift: {
+      roof: 'Top floor. Before any of the AI work, this is where I learned to look at things.',
+      l1: 'The Foundry. Ideas go in one end and a demo comes out the other. Check what comes out.',
+      l2: 'Broadcast Hall. The characters you see on that stage really stream. Tonight you run the desk.',
+      l3: 'The Lift Shaft. Seven voices hang from the cloud up there, and the meter is running.',
+      l4: 'Deploy Bay. That is OpenClaw, the system I run my own work through.',
+      l5: 'Bottom floor. No more lab light. This is what I do now.',
+      ws: 'You found the Workshop. This is where the place you are standing in gets built.',
+    },
+    after: ['One more floor done. Its rules are in the binder by the lift.'],
+    all: ['That was all six floors. You can run this place without me now, and that was the point.', 'One more thing: check the lift again.'],
     firstOk: "Good. That's the whole job: the right request to the right system.",
     firstMiss: 'Happens. Read why, then keep going.',
     firstGuard: 'That is a rule holding. All five rules came from real incidents.',
-    bayEnd: "That's the shift. The case file is yours.",
+    
   },
 }
 
@@ -193,7 +255,7 @@ const zhTw: Strings = {
   inHand: '手上的請求 · 來自 Discord #ops', inHandHint: '走到工作站，對著接收環使用，就能把這個請求送過去。',
   radioFrom: '無線電 · Wayne',
   titleEyebrow: '田祐維 Yui (Wayne) Tien · Forward Deployed Engineer',
-  titleLede: '接下來由你接手我的工作。The Stack 的每一層樓，都是我真的做過、交付過的一個專案，每一層我都會在無線電上陪你。每層的任務都一樣：把 AI 從「demo 能跑」帶到真的撐得住的 production。',
+  titleLede: '接下來由你接手我的工作。The Stack 的每一層樓，都是我真的做過的一段工作，每一層我都會在無線電上陪你。每層的任務都一樣：把 AI 從「demo 能跑」帶到真的撐得住的 production。',
   play: '進入 The Stack', continue: '繼續',
   soundOn: '音效開', soundOff: '音效關',
   readerPrompt: '想直接看文字？', readerLink: '文字版什麼都有。', readerHref: '/zh-tw/',
@@ -202,16 +264,16 @@ const zhTw: Strings = {
   close: '關閉', resume: '繼續', backToLobby: '回到大廳', paused: '選單', pausedBody: '暫停時什麼都不會遺失。', language: '語言',
   grainLabel: '顆粒', grains: { fine: '細', medium: '中', coarse: '粗' }, soundLabel: '音效',
   radioChannel: 'CH 01 · 通話中',
-  clickToLook: '畫面，就能繼續看四周', bayObjDone: '這班結束了。身後的電梯可以回大廳', escHint: 'Esc 關閉',
+  clickToLook: '畫面，就能繼續看四周', escHint: 'Esc 關閉',
   musicLabel: '音樂', musicOn: '音樂開', musicOff: '音樂關',
   styleLabel: '畫風', styles: { etch: '版畫', dots: '點陣' },
   manual: 'The Stack · 現場手冊', stampCleared: '結案', stampFiled: '歸檔',
   click: '點擊', tap: '使用',
-  floors: { roof: '頂樓 · 繪圖室', l1: 'L1 · 原型鑄造廠', l2: 'L2 · 轉播大廳', l3: 'L3 · 雲端升降井', l4: 'L4 · 部署艙', l5: 'L5 · 現場' },
-  floorLocked: '還在施工', floorLockedBody: '這層之後的版本才會開放。現在可以去 L4 部署艙。', you: '你',
+  floors: { roof: '頂樓 · 繪圖室', l1: 'L1 · 原型鑄造廠', l2: 'L2 · 轉播大廳', l3: 'L3 · 雲端升降井', l4: 'L4 · 部署艙', l5: 'L5 · 現場', ws: 'W · 工作坊' },
+  you: '你',
   lobbyTitle: '大廳',
-  lobbyObjFirst: '走到電梯，打開操作面板', lobbyObjLift: '打開電梯面板，選一層樓', lobbyObjDone: '逛逛大廳，或再搭一次電梯',
-  liftPanel: '電梯面板', liftPanelHint: '每一層是一個專案，照發生的時間排序。', liftGo: '前往',
+  lobbyObjFirst: '走到電梯，打開操作面板', 
+  liftPanel: '電梯面板', liftPanelHint: '每一層是一段真實的工作經歷，照時間排序。每層大約 3 到 5 分鐘，想先玩哪層都可以。', 
   nowBoard: '近況看板', nowHeading: '最近手上在做的事', nowDoingLabel: '正在做',
   nowDoing: [
     '在 MorphusAI 把專家判斷與受治理記憶，實際裝進客戶的工作流裡。',
@@ -223,21 +285,15 @@ const zhTw: Strings = {
   contactTerm: '聯絡終端機', contactHeading: '直接找我', contactBody: 'Email 最快。LinkedIn 和 GitHub 我也會回。',
   email: 'youwei0112@gmail.com', copy: '複製 Email', copied: '已複製',
   rulebook: '操作契約活頁夾', rulebookHeading: '操作契約', rulebookEmpty: '還沒有契約。每通過一層，就會加入那一層教會我的規則。',
-  rulebookBody: '這些是我工作時遵守的規則，每一條都來自真實發生過的事故。',
+  rulebookBody: '這些是我工作時遵守的規則，每一條都是因為少了它，真的出過事。',
   readerDoor: '文字版之門', readerDoorBody: '同樣的內容，純文字版：經歷、案例、常見問題。', readerDoorGo: '打開文字版',
-  inspect: '查看',
-  bayTitle: 'L4 · 部署艙',
-  briefLabel: '第 L4 層，共 6 層 · 任務簡報',
-  briefRows: [
-    ['專案', 'OpenClaw Agent 作業系統'],
-    ['時間', '2025 年到現在 · 個人專案'],
-    ['Wayne 的角色', '專案發起人、系統設計、Agent 維運、自己刻底層架構'],
-    ['要解決的問題', '每次換工具或重開，都要重新解釋專案狀態；agent 也常常不照工作流規則走。'],
-  ],
+  
+  
+  
   briefJobLabel: '這一班你要做的事',
-  briefJob: '把 Discord 進來的 10 個請求送到對的地方：MEMORY、MODEL 或 TOOLS；違反規則的，送到 GUARD 擋下來。大約 3 分鐘。',
-  briefStart: '開始值班', briefSkip: '直接看案例檔案',
-  routed: '已送達', misroutes: '送錯',
+  
+  briefSkip: '直接看案例檔案',
+  routed: '已送達', 
   objPick: '從輸送帶拿起一個請求', objRoute: '讀完請求，送到 MEMORY、MODEL、TOOLS 或 GUARD', objWait: '下一個請求正從 Discord 送過來',
   pickUp: '拿起請求', handsFull: '手上已經有了', handsFullBody: '先把手上的請求送出去。', routeTo: '送到',
   stations: {
@@ -271,19 +327,58 @@ const zhTw: Strings = {
   ],
   toastRouted: '已送到 →', toastBlocked: '已擋下 · 規則守住了', toastMis: '送錯了',
   misBelonged: '這個應該送到 {s}。', misBreaks: '它違反了規則：{r}。應該送到 GUARD。', misSafe: '這個請求是安全的，應該送到 {s}。',
-  reportLabel: '值班報告', reportClean: '零失誤。每個請求都去了該去的地方。', reportGood: '值班結束，部署艙順利運轉。', reportRough: '值班結束，有些請求走錯了路。',
-  reportSkipped: '案例檔案。想玩的話隨時可以開始值班。',
-  statRouted: '送對', statMiss: '送錯', statRules: '守住的規則', statTime: '值班時間',
-  mapLabel: '你剛剛做的事，對應我真正做的系統', mapGame: '在遊戲裡', mapReal: '在 OpenClaw 裡',
-  map: [
-    { game: '把每個請求送到 MEMORY、MODEL 或 TOOLS。', real: 'Profile 路由在不同 agent、gateway、Discord 頻道跟服務商之間都跑得穩。' },
-    { game: 'MEMORY 不用任何人重講就答得出來。', real: '新開的 session 直接接手正在做的事，靠的是整合的記憶中樞。' },
-    { game: '在 GUARD 擋下違反規則的請求。', real: '每個動作執行前，都會先對照規則檢查一次。' },
-  ],
-  fileLabel: '案例檔案已解鎖', fileTitle: 'OpenClaw Agent 作業系統',
-  fileBody: '讓不穩定的單次對話助手，變成真的能掌控的工作層。換工具不會斷。乖乖照工作流走。壞了自己會救回來。日常聊天就能操作。',
-  fileRulesLabel: '你剛剛執行的規則', enforced: '這一班有用到',
-  readCase: '看完整案例', caseHref: '/zh-tw/project/openclaw-ops/', again: '再值一班',
+  reportLabel: '樓層報告', 
+  
+  statRouted: '送對', statRules: '守住的規則', statTime: '時間',
+  mapLabel: '你剛剛做的事，對應我真正做的系統', mapGame: '在遊戲裡', 
+  fileLabel: '案例檔案已解鎖', 
+  
+  
+  readCase: '看完整案例', 
+  noGpu: '這個瀏覽器畫不出這個遊戲。',
+  briefHead: '{f} · 任務簡報', start: '開始', mistakes: '失誤', handsFullPut: '先把手上的東西放好。',
+  filedHead: '案例檔案。想玩這一層，隨時可以回來。', doneClean: '通過，一次失誤都沒有。', doneOk: '通過，撐住了。',
+  mapLabelFiled: '這一層對應的真實工作', contractsHere: '這一層在講的契約', contractsAdded: '已收進你的契約活頁夾',
+  moreLabel: '延伸閱讀', nextFloor: '下一層：{f}', playAgain: '再玩一次這層',
+  doneObj: '這一層完成了。電梯可以回大廳', liftNext: '下一站',
+  lobbyObjNext: '搭電梯去{f}', lobbyObjWs: '六層都完成了。電梯裡多了第七個按鈕', lobbyObjAll: '全部通過了。可以重玩任何一層，或到聯絡終端機打聲招呼',
+  paletteLabel: '墨色', oncallLabel: '待命模式', oncallOn: '開 · 計時變快', oncallOff: '關',
+  bay: {
+    rows: [
+      ['專案', 'OpenClaw Agent 作業系統'],
+      ['時間', '2025 年到現在 · 個人專案'],
+      ['我的角色', '專案發起人、系統設計、Agent 維運、自己刻底層架構'],
+      ['要解決的問題', '每次換工具或重開，都要重新解釋專案狀態；agent 也常常不照工作流規則走。'],
+    ],
+    job: '把 Discord 進來的 10 個請求送到對的地方：MEMORY、MODEL 或 TOOLS；違反規則的，送到 GUARD 擋下來。然後，機器會重開。',
+    start: ['這是 OpenClaw，我自己每天用來工作的系統。送出去之前，先讀清楚內容。', '有些請求根本不該執行，那些就送到 GUARD。'],
+    end: '新的 session，同樣的狀態。沒有人需要重講一次。',
+    real: '在 OpenClaw 裡',
+    map: [
+      ['把每個請求送到 MEMORY、MODEL 或 TOOLS。', 'Profile 路由在不同 agent、gateway、Discord 頻道跟服務商之間都跑得穩。'],
+      ['在 GUARD 擋下違反規則的請求。', '每個動作執行前，都會先對照規則檢查一次。'],
+      ['重開機後，看每塊碎片連到什麼，把站牌重建回來。', '記憶的 embedding 改用 Graph 方式做，中文語境下的檢索能對準真正相關的專案狀態，而不是靠模糊的相似度。'],
+    ],
+    file: 'OpenClaw Agent 作業系統',
+    body: '讓不穩定的單次對話助手，變成真的能掌控的工作層。換工具不會斷。乖乖照工作流走。壞了自己會救回來。日常聊天就能操作。',
+    href: '/zh-tw/project/openclaw-ops/',
+    more: [['多租戶滲漏。', '沒有邊界的話，AI 會把 A 的記憶用到 B 的任務上。每個 agent 只能存取被授權的記憶範圍。']],
+  },
+  fog: {
+    toast: ['重新開機', 'Session 沒了，所有站牌也跟著不見。'],
+    obj: '讀碎片連到什麼，把它還給對的那台機器', wait: '從輸送帶拿起一塊記憶碎片',
+    head: '記憶碎片', hint: '站牌都空白了。看機器在做什麼來認。',
+    ok: '這一塊想起來了。', wrong: '看起來很像，但這裡沒有任何東西連到它。',
+    nudge: '看機器，不要看站牌。檔案庫是一疊圓盤，閘門有一根橫桿。',
+    radio: ['來了，這就是 Context Loss。機器重開，忘了每一站是做什麼的。', '以前就是靠「找看起來像的」才會抓錯。這次跟著連結走。'],
+    unknown: '？？？',
+    frags: {
+      MEMORY: '連到：昨天的 session、上週講好的報告格式、這個 profile 綁的頻道。',
+      MODEL: '連到：PR 說明草稿、40 則訊息的摘要、日文版 release note。',
+      TOOLS: '連到：那次測試、webhook 的 issue、gateway 健康檢查。',
+      GUARD: '連到：沒人核准的合併、沒人通知的重啟。',
+    },
+  },
   achs: {
     lobby: ['報到', '進入了 The Stack。'],
     first: ['第一次送達', '送出了第一個請求。'],
@@ -291,22 +386,39 @@ const zhTw: Strings = {
     gate: ['守門人', '一班之內擋下所有違規請求。'],
     walk: ['走遍現場', '四個工作站都去過了。'],
     clean: ['零失誤', '一整班沒有送錯任何請求。'],
-    fast: ['兩分鐘內', '兩分鐘內完成一整班。'],
+    fast: ['三分鐘內', '三分鐘內完成部署艙的一整班。'],
+    fog: ['可靠召回', '重開機之後，把記憶圖譜重建起來。'],
+    curator: ['誰會停下來看', '每張海報都一次掛對。'],
+    film: ['底片只拍證據', '零失誤完成原型鑄造廠。'],
+    onair: ['沒有斷過訊', '零失誤完成整場直播。'],
+    zero: ['計費表歸零', '零失誤搬完七條聲線。'],
+    handover: ['沒有你也能跑', '零失誤完成現場交接。'],
+    mirror: ['鄰居都檢查過', '四個語系一次就成功上線。'],
+    stack: ['整座 Stack', '六層樓全部通過。'],
   },
   radio: {
     hello: [
       '無線電測試。我是 Wayne。之後這幾層樓由你接手，我會一層一層帶你走。',
-      '下面每一層都是我交付過的一個專案，照時間順序排。電梯就在正前方。',
+      '每一層都是我真的做過的事，照時間順序排。電梯就在正前方。',
       '趕時間的話，左手邊那扇門是全部內容的文字版。',
     ],
-    liftOpen: '部署艙開放了。那是 OpenClaw，我自己每天用來工作的系統。',
-    liftLocked: '那層還沒蓋好，我一層一層在蓋。',
-    afterBay: ['完成一層了。你執行過的規則，都收在電梯旁的活頁夾裡。', '其他樓層蓋好就會開放。謝謝你接這一班。'],
-    bayStart: ['請求會從 Discord 沿著那條輸送帶進來。送出去之前，先讀清楚內容。', '有些請求根本不該執行，那些就送到 GUARD。'],
+    
+    
+    lift: {
+      roof: '最頂樓。在碰 AI 之前，我是在這裡學會怎麼看東西的。',
+      l1: '原型鑄造廠。想法從一頭進去，demo 從另一頭出來。出來的東西，記得檢查。',
+      l2: '轉播大廳。台上那幾位是真的有在開台。今晚導播台交給你。',
+      l3: '雲端升降井。七條聲線掛在上面的雲端，計費表一直在跑。',
+      l4: '部署艙。那是 OpenClaw，我自己每天用來工作的系統。',
+      l5: '最底層。這裡沒有實驗室的燈光了，這就是我現在在做的事。',
+      ws: '你找到工作坊了。你現在站的這個地方，就是在這裡蓋出來的。',
+    },
+    after: ['又完成一層。那層的規則，收在電梯旁的活頁夾裡。'],
+    all: ['六層都走完了。現在沒有我，你也能把這裡顧好，這就是交接的意思。', '還有一件事：再去看一下電梯。'],
     firstOk: '很好，這就是整份工作：對的請求，送到對的系統。',
     firstMiss: '難免的。看一下原因，繼續。',
     firstGuard: '這就是規則守住了。這五條規則，每一條都來自真實事故。',
-    bayEnd: '這一班結束了，案例檔案交給你。',
+    
   },
 }
 

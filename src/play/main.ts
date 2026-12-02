@@ -1,17 +1,23 @@
 import './play.css'
 import { Game } from './game'
 import { loadSave } from './engine/save'
-import { detectLang, STRINGS } from './i18n'
+import { detectLang, STRINGS, type FloorId } from './i18n'
 import { h, button } from './ui'
 import { createLobby } from './floors/lobby'
 import { createDeployBay } from './floors/deployBay'
+import { createDrafting } from './floors/drafting'
+import { createFoundry } from './floors/foundry'
+import { createHall } from './floors/hall'
+import { createShaft } from './floors/shaft'
+import { createField } from './floors/field'
+import { createWorkshop } from './floors/workshop'
 
 const save = loadSave()
 const lang = detectLang(save.lang)
 const t = STRINGS[lang]
 document.documentElement.lang = t.htmlLang
 
-// Silkscreen has no CJK glyphs; pull a Traditional Chinese face only for zh-tw.
+// The Latin faces have no CJK glyphs; pull Traditional Chinese ones only for zh-tw.
 if (lang === 'zh-tw') {
   const l = document.createElement('link')
   l.rel = 'stylesheet'
@@ -29,7 +35,12 @@ async function boot() {
   } catch { /* fall back to system fonts */ }
 
   const canvas = document.getElementById('view') as HTMLCanvasElement
-  const game = new Game(canvas, lang, save, { lobby: createLobby, l4: createDeployBay })
+  const game = new Game(canvas, lang, save, {
+    lobby: createLobby, roof: createDrafting, l1: createFoundry, l2: createHall, l3: createShaft,
+    l4: createDeployBay, l5: createField, ws: createWorkshop,
+  })
+  // Handle for driving the game from the console or a test. Dev builds only.
+  if (import.meta.env.DEV) Object.assign(window, { stack: game })
   await game.goto('lobby', true)
   game.start()
   titleScreen(game)
@@ -50,6 +61,9 @@ function titleScreen(game: Game) {
     game.resume()
     game.radioOnce('hello', t.radio.hello)
     game.unlock('lobby')
+    // /play/?floor=l3 goes straight to a floor (links from the case studies).
+    const f = new URLSearchParams(location.search).get('floor') as FloorId | null
+    if (f && f in t.floors) void game.goto(f).then(() => game.ui.say([t.radio.lift[f]]))
   })
 
   const seg = document.getElementById('langSeg') as HTMLElement
@@ -73,7 +87,20 @@ function titleScreen(game: Game) {
 
   ;(document.getElementById('readerLink') as HTMLAnchorElement).href = t.readerHref
   title.hidden = false
-  setTimeout(() => play.focus(), 50)
+  setTimeout(() => play.focus({ preventScroll: true }), 50)
 }
 
-void boot()
+// Choosing the text version is remembered, so "/" stops opening the game.
+document.addEventListener('click', (e) => {
+  const a = (e.target as Element).closest?.('a')
+  if (a?.getAttribute('href') !== t.readerHref) return
+  try { localStorage.setItem('site-mode', 'text') } catch { /* storage unavailable */ }
+})
+
+boot().catch((err) => {
+  // No WebGL2 (or the GPU refused): say so and point at the text version.
+  console.error(err)
+  const body = document.getElementById('sheetBody') as HTMLElement
+  body.replaceChildren(h('span', { class: 'label' }, 'The Stack'), h('h2', {}, t.noGpu), h('p', { class: 'lede' }, h('a', { href: t.readerHref }, t.readerLink)))
+  ;(document.getElementById('sheet') as HTMLElement).hidden = false
+})

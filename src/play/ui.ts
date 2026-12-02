@@ -1,4 +1,5 @@
 import type { FloorId, Strings } from './i18n'
+import { MAIN_FLOORS, allCleared } from './floors/contracts'
 
 // DOM side of the game: HUD, toasts, Wayne's radio and overlay sheets.
 // Every string goes in through textContent; nothing is parsed as HTML.
@@ -20,7 +21,6 @@ export function button(label: string, onClick: () => void, cls = '') {
 }
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement
-const FLOORS: FloorId[] = ['roof', 'l1', 'l2', 'l3', 'l4', 'l5']
 
 export class UI {
   private t: Strings
@@ -55,7 +55,7 @@ export class UI {
     for (const [k, v] of items) row.append(h('span', {}, k + ' ', h('b', {}, v)))
   }
 
-  steps(results: boolean[] | null, total = 0) {
+  steps(results: (boolean | undefined)[] | null, total = 0) {
     const el = $('steps'); el.replaceChildren()
     if (!results) return
     for (let i = 0; i < total; i++) {
@@ -71,7 +71,8 @@ export class UI {
 
   rail(here: FloorId | 'lobby', cleared: FloorId[]) {
     const el = $('rail'); el.replaceChildren()
-    for (const f of FLOORS) {
+    const stops: FloorId[] = allCleared(cleared) || here === 'ws' ? [...MAIN_FLOORS, 'ws'] : MAIN_FLOORS
+    for (const f of stops) {
       const cls = f === here ? 'here' : cleared.includes(f) ? 'done' : ''
       const [code, name] = this.t.floors[f].split(' · ')
       el.append(h('div', { class: 'stop ' + cls },
@@ -103,11 +104,17 @@ export class UI {
     if (pk.textContent !== peek) pk.textContent = peek
   }
 
-  hand(text: string | null) {
+  hand(text: string | null, head = this.t.inHand, hint = this.t.inHandHint) {
     $('hand').hidden = !text
     document.body.classList.toggle('holding', !!text)
-    if (text) $('handReq').textContent = '“' + text + '”'
+    if (!text) return
+    $('handReq').textContent = text
+    $('handHead').textContent = head
+    $('handMeta').textContent = hint
   }
+
+  /** Viewfinder frame while a floor has the evidence camera out. */
+  viewfinder(on: boolean) { document.body.classList.toggle('camera', on) }
 
   toast(head: string, body: string, kind: '' | 'bad' | 'ach' = '') {
     const box = $('toasts')

@@ -4,7 +4,7 @@ import { audioCtx } from './audio'
 // files). A look-ahead scheduler plays 16th-note steps; each floor has a
 // theme: tempo, a chord loop, and which voices play.
 
-export type Theme = 'lobby' | 'bay' | 'silent'
+export type Theme = 'lobby' | 'bay' | 'roof' | 'foundry' | 'hall' | 'shaft' | 'field' | 'workshop' | 'silent'
 
 interface ThemeDef {
   bpm: number
@@ -32,6 +32,49 @@ const THEMES: Record<Exclude<Theme, 'silent'>, ThemeDef> = {
     bass: [1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0],
     hats: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1],
     bell: 0.2, cutoff: 1500,
+  },
+  // F major, night and unhurried
+  roof: {
+    bpm: 64,
+    chords: [[41, 57, 60, 64, 69], [45, 55, 60, 64, 67], [46, 57, 58, 62, 65], [36, 55, 60, 62, 64]],
+    bass: null, hats: null, bell: 0.22, cutoff: 900,
+  },
+  // E minor, heavy machinery
+  foundry: {
+    bpm: 108,
+    chords: [[40, 55, 59, 64, 66], [36, 55, 60, 64, 67], [43, 55, 59, 62, 66], [38, 54, 57, 62, 66]],
+    bass: [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0],
+    hats: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1],
+    bell: 0.08, cutoff: 1300,
+  },
+  // G major, on air
+  hall: {
+    bpm: 116,
+    chords: [[43, 59, 62, 66, 69], [40, 59, 62, 64, 67], [36, 60, 64, 67, 71], [38, 57, 62, 66, 69]],
+    bass: [1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 1],
+    hats: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0],
+    bell: 0.3, cutoff: 2000,
+  },
+  // C minor, a long way down
+  shaft: {
+    bpm: 80,
+    chords: [[36, 55, 60, 63, 67], [44, 56, 60, 63, 67], [39, 55, 58, 63, 65], [43, 55, 58, 62, 65]],
+    bass: [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0],
+    hats: null, bell: 0.26, cutoff: 1000,
+  },
+  // B minor resolving to D: the last floor
+  field: {
+    bpm: 70,
+    chords: [[47, 54, 59, 62, 66], [43, 55, 59, 62, 66], [38, 54, 57, 62, 64], [45, 52, 57, 61, 64]],
+    bass: null, hats: null, bell: 0.16, cutoff: 1200,
+  },
+  // A major, small and bright
+  workshop: {
+    bpm: 92,
+    chords: [[45, 57, 61, 64, 68], [42, 57, 61, 64, 66], [38, 57, 62, 66, 69], [40, 56, 59, 64, 66]],
+    bass: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+    hats: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+    bell: 0.34, cutoff: 1600,
   },
 }
 

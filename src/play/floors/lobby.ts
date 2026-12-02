@@ -1,17 +1,15 @@
 import * as THREE from 'three'
-import { lambert, marker, type Bounds } from '../engine/kit'
+import { CANVAS_STENCIL, CANVAS_TYPE, lambert, marker, wrapText, type Bounds } from '../engine/kit'
 import type { Floor, Game } from '../game'
 import { h, button } from '../ui'
-import type { FloorId, RuleId } from '../i18n'
+import { fill, type FloorId } from '../i18n'
+import { CONTRACTS, MAIN_FLOORS, allCleared, nextFloor } from './contracts'
 
 // The hub: a double-height hall lit by low sun through three tall windows.
 // Everything a hurried visitor needs is one interaction away: the lift
 // (floors = projects), the Now board, the contact terminal, the contract
 // binder (How I Work) and a door to the text site.
 
-const FLOOR_ORDER: FloorId[] = ['roof', 'l1', 'l2', 'l3', 'l4', 'l5']
-const OPEN: FloorId[] = ['l4']
-const RULE_ORDER: RuleId[] = ['merge', 'restart', 'scope', 'debt', 'stale']
 const H = 9
 const WINDOWS = [-6, 0, 6]
 
@@ -51,7 +49,6 @@ export function createLobby(g: Game): Floor {
   const sunDir = sun.target.position.clone().sub(sun.position).normalize()
   for (const x of WINDOWS) kit.shaft(new THREE.Vector3(x, (sill + head) / 2, fz), sunDir, ww - 0.2, head - sill - 0.4, 22, 0.05)
   kit.scene.add(new THREE.HemisphereLight(0xffffff, 0x1a1a1a, 0.28))
-  const lamp = new THREE.PointLight(0xffffff, 2, 6, 1.4); g.camera.add(lamp)
   const dust = kit.dust({ x0: -8, x1: 8, y0: 0.4, y1: 7.5, z0: -2, z1: 8.6 })
 
   // --- Mezzanines along both side walls ---
@@ -129,7 +126,7 @@ export function createLobby(g: Game): Floor {
   kit.colliders.push(doorway)
   kit.sign('LIFT', 'six floors · six projects', 3.4).position.set(0, 5.35, bz + 0.25)
   // Floor indicator lamps: lit when that floor is cleared.
-  const lamps = FLOOR_ORDER.map((f, i) => ({ f, b: kit.box(0.34, 0.2, 0.06, -1.5 + i * 0.6, 4.62, bz + 0.42, g.save.cleared.includes(f) ? m.bright : m.off) }))
+  const lamps = MAIN_FLOORS.map((f, i) => ({ f, b: kit.box(0.34, 0.2, 0.06, -1.5 + i * 0.6, 4.62, bz + 0.42, g.save.cleared.includes(f) ? m.bright : m.off) }))
   // Clock above the lift on Taipei time.
   const clock = kit.screen(1.8, 1.8, [256, 256], (c) => drawClock(c), 1)
   clock.mesh.position.set(0, 7.25, bz + 0.25)
@@ -151,21 +148,16 @@ export function createLobby(g: Game): Floor {
     if (!g.save.heard.includes('liftUsed')) { g.save.heard.push('liftUsed'); g.persist() }
     g.showSheet((root) => {
       const list = h('div', { class: 'actions', style: 'flex-direction:column;align-items:stretch' })
-      for (const f of FLOOR_ORDER) {
-        const open = OPEN.includes(f)
-        const cleared = g.save.cleared.includes(f)
-        const b = button(`${t.floors[f]}${cleared ? '  ✓' : ''}${open ? '' : '  · ' + t.floorLocked}`, () => {
-          if (!open) {
-            g.ui.toast(t.floorLocked, t.floorLockedBody, 'bad')
-            g.ui.say([t.radio.liftLocked])
-            return
-          }
+      const next = nextFloor(g.save.cleared)
+      // The workshop's button appears once the six floors are done.
+      const stops: FloorId[] = allCleared(g.save.cleared) ? [...MAIN_FLOORS, 'ws'] : MAIN_FLOORS
+      for (const f of stops) {
+        const b = button(`${t.floors[f]}${g.save.cleared.includes(f) ? '  ✓' : ''}${f === next ? '  · ' + t.liftNext : ''}`, () => {
           g.ui.sheet(null)
           g.sfx.lift()
           riding = true
-          void g.goto(f).then(() => g.ui.say([t.radio.liftOpen]))
-        }, open ? 'primary' : '')
-        if (!open) b.setAttribute('aria-disabled', 'true')
+          void g.goto(f).then(() => g.ui.say([t.radio.lift[f]]))
+        }, f === next ? 'primary' : '')
         b.style.textAlign = 'left'
         list.append(b)
       }
@@ -247,21 +239,24 @@ export function createLobby(g: Game): Floor {
 
   // --- Contract binder on a lectern (right, near the lift) ---
   kit.box(0.8, 1.1, 0.8, 5.4, 0.55, -6.2, m.mid, true)
-  const binder = kit.box(0.7, 0.14, 0.9, 5.4, 1.2, -6.2, m.metal)
-  binder.rotation.x = -0.25
+  kit.box(0.7, 0.14, 0.9, 5.4, 1.2, -6.2, m.metal).rotation.x = -0.25
+  const binder: FloorId[] = allCleared(g.save.cleared) ? [...MAIN_FLOORS, 'ws'] : MAIN_FLOORS
+  const total = binder.reduce((n, f) => n + CONTRACTS[f].length, 0)
   const bs = kit.sign('CONTRACTS', 'how i work', 2.2); bs.position.set(5.4, 2.7, -6.2); bs.rotation.y = -Math.PI / 6
   kit.spot({ x: 5.4, y: 6.5, z: -4.5 }, { x: 5.4, y: 1, z: -6.2 }, 12, 0.32, true, 10)
   kit.hitbox(1.4, 2.2, 1.4, {
     label: () => `[${g.verb}] ${t.rulebook}`,
-    peek: () => `${g.save.rules.length} / ${RULE_ORDER.length}`,
+    peek: () => `${g.save.rules.length} / ${total}`,
     use: () => g.showSheet((root) => {
       const got = g.save.rules
       root.append(
         h('span', { class: 'label' }, t.rulebook),
         h('h2', {}, t.rulebookHeading),
         h('p', {}, got.length ? t.rulebookBody : t.rulebookEmpty),
-        h('h3', {}, t.floors.l4),
-        h('ul', { class: 'list' }, ...RULE_ORDER.map((r) => h('li', got.includes(r) ? {} : { class: 'off' }, got.includes(r) ? t.rules[r] : '???'))),
+        ...binder.flatMap((f) => [
+          h('h3', {}, t.floors[f]),
+          h('ul', { class: 'list' }, ...CONTRACTS[f].map((c) => got.includes(c.id) ? h('li', {}, c.text[g.lang]) : h('li', { class: 'off' }, '???'))),
+        ]),
         h('div', { class: 'actions' }, button(t.close, () => g.resume(), 'primary')),
       )
     }),
@@ -275,7 +270,8 @@ export function createLobby(g: Game): Floor {
     bounds: walk,
     spawn: [0, 6.2, 0],
     enter() {
-      if (g.save.cleared.includes('l4')) g.radioOnce('afterBay', t.radio.afterBay)
+      if (allCleared(g.save.cleared)) g.radioOnce('all', t.radio.all)
+      else if (g.save.cleared.length) g.radioOnce('after' + g.save.cleared.length, t.radio.after)
     },
     update(dt, time) {
       btn.material = Math.sin(time * 4) > 0 ? m.bright : m.off
@@ -304,8 +300,10 @@ export function createLobby(g: Game): Floor {
       panelMarker.rotation.y += dt * 2
     },
     objective() {
-      if (g.save.cleared.length) return t.lobbyObjDone
-      return g.save.heard.includes('liftUsed') ? t.lobbyObjLift : t.lobbyObjFirst
+      if (!g.save.heard.includes('liftUsed')) return t.lobbyObjFirst
+      const next = nextFloor(g.save.cleared)
+      if (!next) return t.lobbyObjAll
+      return next === 'ws' ? t.lobbyObjWs : fill(t.lobbyObjNext, { f: t.floors[next].split(' · ')[1] })
     },
   }
 }
@@ -348,13 +346,13 @@ function boardTexture(title: string, lines: string[]) {
     g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(5, 5, 630, 390)
     g.lineWidth = 2; g.strokeRect(14, 14, 612, 372)
     g.fillStyle = '#fff'
-    g.font = '800 46px "Big Shoulders Stencil", Impact, sans-serif'; g.fillText('NOW', 32, 66)
-    g.font = '700 18px "Courier Prime", "Noto Serif TC", monospace'; g.fillText(title.slice(0, 40), 130, 62)
+    g.font = `800 46px ${CANVAS_STENCIL}`; g.fillText('NOW', 32, 66)
+    g.font = `700 18px ${CANVAS_TYPE}`; g.fillText(title.slice(0, 40), 130, 62)
     g.fillRect(32, 80, 576, 2)
-    g.font = '700 21px "Courier Prime", "Noto Serif TC", monospace'
+    g.font = `700 21px ${CANVAS_TYPE}`
     let y = 118
     for (const line of lines) {
-      for (const [i, row] of wrap(g, line, 556).entries()) {
+      for (const [i, row] of wrapText(g, line, 556).entries()) {
         if (y > 380) break
         g.fillText((i === 0 ? '■ ' : '  ') + row, 32, y); y += 28
       }
@@ -363,17 +361,4 @@ function boardTexture(title: string, lines: string[]) {
   }
   const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter
   return tex
-}
-
-function wrap(g: CanvasRenderingContext2D, text: string, max: number) {
-  const cjk = /[㐀-鿿]/.test(text)
-  const tokens = cjk ? Array.from(text) : text.split(' ')
-  const rows: string[] = []
-  let cur = ''
-  for (const tok of tokens) {
-    const next = cur ? (cjk ? cur + tok : cur + ' ' + tok) : tok
-    if (g.measureText(next).width > max && cur) { rows.push(cur); cur = tok } else cur = next
-  }
-  if (cur) rows.push(cur)
-  return rows
 }

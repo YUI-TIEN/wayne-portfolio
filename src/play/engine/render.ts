@@ -60,7 +60,13 @@ export type RenderStyle = 'etch' | 'dots'
 const GRAIN_ROWS: Record<Grain, number> = { fine: 640, medium: 480, coarse: 360 }
 
 export interface Palette { name: string; ink: string; lit: string }
-export const AMBER: Palette = { name: 'Amber', ink: '#130f0c', lit: '#ff8a4c' }
+/** Amber is the game's identity; the rest are a reward for clearing the six floors. */
+export const PALETTES: Palette[] = [
+  { name: 'Amber', ink: '#130f0c', lit: '#ff8a4c' },
+  { name: 'Bone', ink: '#1a1c21', lit: '#ebe4d3' },
+  { name: 'Blueprint', ink: '#0b1a2e', lit: '#cfe3f2' },
+  { name: 'Moss', ink: '#10160f', lit: '#b9cf8a' },
+]
 
 export class DitherRenderer {
   readonly renderer: THREE.WebGLRenderer

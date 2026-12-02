@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { DitherRenderer, AMBER, type Grain, type RenderStyle } from './engine/render'
+import { DitherRenderer, PALETTES, type Grain, type RenderStyle } from './engine/render'
 import { Kit, type Bounds, type Target } from './engine/kit'
 import { Input } from './engine/input'
 import { Player } from './engine/player'
@@ -8,6 +8,7 @@ import { Music, type Theme } from './engine/music'
 import { writeSave, type SaveData } from './engine/save'
 import { UI, h, button } from './ui'
 import { STRINGS, type AchId, type FloorId, type Lang, type Strings } from './i18n'
+import { CONTRACTS, allCleared } from './floors/contracts'
 
 export type FloorKey = FloorId | 'lobby'
 
@@ -25,6 +26,12 @@ export interface Floor {
   /** Jump straight to the floor's case file. `skippable` says whether that makes sense right now. */
   skip?(): void
   skippable?(): boolean
+  /** Use pressed with nothing under the crosshair. */
+  useAir?(): void
+  /** Other keys while playing (digits as shortcuts). */
+  key?(code: string): void
+  /** Puzzle key for scripts/play-through.mjs (the speaker map is only drawn, so a test cannot read it). */
+  answers?: Record<number, string>
 }
 export type FloorFactory = (g: Game) => Floor
 
@@ -42,6 +49,8 @@ export class Game {
   readonly camera = new THREE.PerspectiveCamera(68, 1, 0.1, 60)
   readonly reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
   readonly fx = { flash: 0, noise: 0 }
+  /** The player's own lamp: one for the whole game, floors only set its strength. */
+  readonly lamp = new THREE.PointLight(0xffffff, 2, 6, 1.4)
   kit = new Kit()
   floor: Floor | null = null
   mode: Mode = 'title'
@@ -66,12 +75,14 @@ export class Game {
     this.music.on = save.music
     this.ui = new UI(this.t)
     this.dr = new DitherRenderer(canvas, this.camera, save.grain ?? 'fine')
-    this.dr.setPalette(AMBER)
+    this.camera.add(this.lamp)
+    this.applyPalette()
     this.dr.setStyle(save.style ?? 'etch')
     this.player = new Player(this.camera, this.reduceMotion)
     this.input = new Input(canvas, {
       use: () => this.use(),
       menu: () => this.menu(),
+      key: (code) => { if (this.mode === 'play') this.floor?.key?.(code) },
       unlocked: () => { if (this.mode === 'play') this.menu() },
     })
     this.ray.far = 3.8
@@ -94,6 +105,41 @@ export class Game {
     this.sfx.ach()
   }
 
+  /** Timed parts of a floor run this much faster: 1 normally, more on call. */
+  get pace() { return this.save.oncall ? 1.6 : 1 }
+
+  private applyPalette() {
+    const p = PALETTES[allCleared(this.save.cleared) ? this.save.palette ?? 0 : 0] ?? PALETTES[0]
+    this.dr.setPalette(p)
+    document.documentElement.style.setProperty('--ink', p.ink)
+    document.documentElement.style.setProperty('--lit', p.lit)
+  }
+
+  /** Mark a floor done and file its contracts in the binder. */
+  clearFloor(id: FloorId) {
+    const s = this.save
+    if (!s.cleared.includes(id)) s.cleared.push(id)
+    for (const c of CONTRACTS[id]) if (!s.rules.includes(c.id)) s.rules.push(c.id)
+    this.persist()
+    this.ui.rail(id, s.cleared)
+    if (allCleared(s.cleared)) this.unlock('stack')
+  }
+
+  achChips(ids: AchId[]) {
+    return h('div', { class: 'chips' }, ...ids.map((id) => {
+      const got = this.save.achs.includes(id), [name, how] = this.t.achs[id]
+      return h('span', got ? { title: how } : { class: 'locked', title: how }, (got ? '★ ' : '☆ ') + name)
+    }))
+  }
+
+  /** Close whatever page is open and take the lift. */
+  leaveTo(id: FloorKey) {
+    this.sheetEsc = null
+    this.ui.sheet(null)
+    this.sfx.lift()
+    void this.goto(id)
+  }
+
   /** Radio lines that play once per save. */
   radioOnce(key: string, lines: string[]) {
     if (this.save.heard.includes(key)) return
@@ -104,15 +150,21 @@ export class Game {
   /** Load a floor behind the current screen. Fades out and back in unless `instant`. */
   async goto(id: FloorKey, instant = false) {
     const make = this.factories[id]
-    if (!make) return
+    if (!make || this.mode === 'transition') return
     const prev = this.mode
     this.mode = 'transition'
     this.input.active = false
     this.ui.target(null, '')
+    // Leaving through a button: take the mouse back now, while the click still counts as a gesture.
+    if (id === 'lobby' && !instant) this.input.lock()
     if (!instant) { this.fadeTo = 1; await wait(this.reduceMotion ? 0 : 420) }
     this.kit.dispose()
     this.kit = new Kit()
+    // Anything still in the player's hand belongs to the old floor.
+    for (const o of [...this.camera.children]) if (o !== this.lamp) this.camera.remove(o)
     this.kit.scene.add(this.camera)
+    this.lamp.intensity = 2
+    this.ui.viewfinder(false)
     const f = make(this)
     this.floor = f
     this.player.place(...f.spawn)
@@ -220,22 +272,44 @@ export class Game {
         h('div', { class: 'actions' },
           button(t.resume, () => this.resume(), 'primary'),
           this.floor?.skippable?.() ? button(t.skipToFile, () => this.floor?.skip?.()) : null,
-          this.floor?.id !== 'lobby' ? button(t.backToLobby, () => { this.ui.sheet(null); void this.goto('lobby') }) : null,
+          this.floor?.id !== 'lobby' ? button(t.backToLobby, () => this.leaveTo('lobby')) : null,
         ),
         h('div', { class: 'settings' },
           h('span', { class: 'label' }, t.language), langSeg,
           h('span', { class: 'label' }, t.styleLabel), styleSeg,
           h('span', { class: 'label' }, t.grainLabel), grainSeg,
           h('span', { class: 'label' }, t.musicLabel), music,
-          h('span', { class: 'label' }, t.soundLabel), sound),
+          h('span', { class: 'label' }, t.soundLabel), sound,
+          ...(allCleared(this.save.cleared) ? this.rewards() : [])),
         h('p', { class: 'fine' }, t.readerPrompt + ' ', h('a', { href: t.readerHref }, t.readerLink)),
       )
     })
   }
 
+  /** Menu rows that appear once the six floors are cleared. */
+  private rewards() {
+    const t = this.t
+    const pal = h('span', { class: 'seg' })
+    const pb = PALETTES.map((p, i) => {
+      const b = button(p.name, () => {
+        this.save.palette = i; this.persist(); this.applyPalette(); this.sfx.ui()
+        pb.forEach((x, j) => x.setAttribute('aria-pressed', String(i === j)))
+      })
+      b.setAttribute('aria-pressed', String((this.save.palette ?? 0) === i))
+      pal.append(b)
+      return b
+    })
+    const call = button(this.save.oncall ? t.oncallOn : t.oncallOff, () => {
+      this.save.oncall = !this.save.oncall; this.persist(); this.sfx.ui()
+      call.textContent = this.save.oncall ? t.oncallOn : t.oncallOff
+    })
+    return [h('span', { class: 'label' }, t.paletteLabel), pal, h('span', { class: 'label' }, t.oncallLabel), call]
+  }
+
   private use() {
-    if (this.mode !== 'play' || !this.target) return
-    this.target.use()
+    if (this.mode !== 'play') return
+    if (this.target) this.target.use()
+    else this.floor?.useAir?.()
   }
 
   start() {

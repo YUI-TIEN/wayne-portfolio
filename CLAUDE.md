@@ -94,18 +94,27 @@ A change is NOT done until, in this order:
 - **Perf patterns** (do not regress): lazy `ProjectPage`, per-locale copy
   chunks, function `manualChunks` (react-vendor / gsap), non-blocking Google
   Fonts in `index.html`, rAF loops stop when idle/offscreen.
-- **`/play/` — "The Stack"** (work in progress; will replace the home page
-  when every floor is done): a first-person, 1-bit dithered three.js game.
-  Entry `play/index.html` (`noindex`), code in `src/play/` — `engine/`
-  (dither renderer, input, player, kit, audio, save), `floors/` (one module
-  per floor; `lobby.ts`, `deployBay.ts` = L4/OpenClaw), `i18n.ts` (en +
-  zh-tw only). It is **built by its own config** into `dist/play/` +
-  `dist/play-assets/`. Never add it as a second `input` to `vite.config.ts`:
-  a multi-entry build re-chunks the site and left the OpenClaw case study
-  rendering blank. Game text must retell the site copy factually (same source
-  files as the case studies); no confidential MorphusAI material. The art is
-  1-bit dithering in an original setting: do not imitate a specific existing
-  game's look.
+- **`/play/` — "The Stack"**: a first-person, 1-bit three.js game, and the
+  site's front door. The inline script at the end of `index.html`'s head
+  sends `/` (and only `/`) to `/play/`, unless the visitor reads ja/ko,
+  prefers reduced motion or data saving, has no WebGL2, or chose the text
+  version before (`localStorage 'site-mode' = 'text'`). `/{lang}/` pages are
+  the text version and the SEO surface; `/play/` names `/en/` as canonical.
+  - Entry `play/index.html`, code in `src/play/`: `engine/` (renderer, input,
+    player, kit, carry, audio, music, save), `floors/` (one module per floor,
+    its copy colocated in en + zh-tw), `i18n.ts` (chrome, lobby, L4 copy).
+  - Every floor uses `floors/mission.ts`: briefing → one mechanic → one boss →
+    report mapping the game to the real work. Contracts live in
+    `floors/contracts.ts`. The workshop (`ws`) appears once six are cleared.
+  - **Built by its own config** into `dist/play/` + `dist/play-assets/`. Kept
+    out of `vite.config.ts` so the game cannot re-chunk the site's bundle.
+  - Facts must match the site copy (case studies, how-i-work, design); no
+    confidential MorphusAI material; the L2 performer and the L5 site are
+    invented and say so. The art is 1-bit in an original setting: do not
+    imitate a specific existing game's look.
+  - After changing a floor run `npm run check:play` (dev server up; add
+    `-- --lang zh-tw`): it plays every floor to the end through the real
+    crosshair and colliders and fails if one cannot be finished.
 
 ## SYNC CONTRACTS — enforced by `scripts/check-seo-sync.mjs` at build
 

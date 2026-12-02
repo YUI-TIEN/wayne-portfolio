@@ -4,11 +4,8 @@ import { defineConfig } from 'vite'
 // Separate build for /play/ (the first-person game). It runs after the main
 // site build and writes into the same dist/ without emptying it.
 //
-// Why not a second `input` in vite.config.ts: a multi-entry build changes how
-// Rolldown splits and shares the site's chunks, and that left the lazily
-// loaded OpenClaw case study rendering blank (caught by check:responsive).
-// Two builds keep two independent module graphs, so the game can never
-// change the site's bundle.
+// Two builds keep two independent module graphs, so the game can never change
+// how the site's LCP-critical chunks are split or shared.
 export default defineConfig({
   base: '/',
   publicDir: false,

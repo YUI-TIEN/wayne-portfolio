@@ -14,6 +14,35 @@ export interface Target {
   use: () => void
 }
 
+/** Word-wrap for canvases: Latin words stay whole, CJK breaks per character. */
+export function wrapText(g: CanvasRenderingContext2D, text: string, max: number) {
+  const rows: string[] = []
+  let cur = ''
+  for (const tok of text.match(/[\u3000-\u9fff\uff00-\uffef]|[^\s\u3000-\u9fff\uff00-\uffef]+|\s+/g) ?? []) {
+    if (cur && g.measureText(cur + tok).width > max) { rows.push(cur.trimEnd()); cur = tok.trim() } else cur += tok
+  }
+  if (cur.trim()) rows.push(cur)
+  return rows
+}
+export const CANVAS_TYPE = '"Courier Prime", "Noto Serif TC", "Microsoft JhengHei", monospace'
+export const CANVAS_STENCIL = '"Big Shoulders Stencil", "Noto Sans TC", "Microsoft JhengHei", Impact, sans-serif'
+
+/** Standard panel: rule, stencilled head, typed body. White on black, or inverted like paper. */
+export function paintPanel(g: CanvasRenderingContext2D, W: number, H: number, head: string, body: string, size = 26, invert = false) {
+  const bg = invert ? '#fff' : '#000', fg = invert ? '#000' : '#fff'
+  g.fillStyle = bg; g.fillRect(0, 0, W, H)
+  g.strokeStyle = fg; g.lineWidth = 5; g.strokeRect(5, 5, W - 10, H - 10)
+  g.fillStyle = fg; g.textAlign = 'left'
+  let y = 18
+  if (head) {
+    let hs = Math.round(size * 1.6)
+    do { g.font = `800 ${hs}px ${CANVAS_STENCIL}`; hs -= 2 } while (hs > 12 && g.measureText(head).width > W - 40)
+    y += hs + 2; g.fillText(head, 20, y); y += 12; g.fillRect(20, y, W - 40, 2)
+  }
+  g.font = `700 ${size}px ${CANVAS_TYPE}`
+  for (const para of body.split('\n')) for (const row of wrapText(g, para, W - 40)) { y += size * 1.3; g.fillText(row, 20, y) }
+}
+
 const geoCache = new Map<string, THREE.BoxGeometry>()
 function boxGeo(w: number, h: number, d: number) {
   const k = `${w}|${h}|${d}`
@@ -63,7 +92,8 @@ export class Kit {
     s.target.position.set(to.x, to.y, to.z)
     if (shadow) {
       s.castShadow = true
-      s.shadow.mapSize.set(1024, 1024)
+      const size = matchMedia('(pointer: coarse)').matches ? 512 : 1024
+      s.shadow.mapSize.set(size, size)
       s.shadow.bias = -0.0015
       s.shadow.camera.near = 0.5
     }
@@ -167,6 +197,34 @@ export class Kit {
     return { mesh, update }
   }
 
+  /** A canvas plane drawn on demand: call `redraw()` whenever its content changes. */
+  card(w: number, h: number, pxw: number, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void, parent: THREE.Object3D = this.scene) {
+    const c = document.createElement('canvas'); c.width = pxw; c.height = Math.round(pxw * h / w)
+    const g = c.getContext('2d')
+    const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, fog: false }))
+    parent.add(mesh)
+    const redraw = () => { if (g) { g.save(); draw(g, c.width, c.height); g.restore(); tex.needsUpdate = true } }
+    redraw()
+    return { mesh, redraw }
+  }
+
+  /** A standing figure, read as a silhouette. Faces +z at yaw 0. */
+  person(x: number, z: number, yaw = 0, s = 1) {
+    const p = new THREE.Group(); p.position.set(x, 0, z); p.rotation.y = yaw; p.scale.setScalar(s)
+    const cloth = lambert(0x8a8a8a), skin = lambert(0xc8c8c8)
+    for (const sx of [-1, 1]) this.box(0.17, 0.82, 0.2, sx * 0.12, 0.41, 0, this.mat.dark, false, p)
+    this.cyl(0.2, 0.27, 0.72, 0, 1.16, 0, cloth, 8, p)
+    for (const sx of [-1, 1]) this.cyl(0.06, 0.07, 0.7, sx * 0.3, 1.14, 0, cloth, 6, p).rotation.z = sx * 0.12
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), skin)
+    head.position.y = 1.7; head.castShadow = true; p.add(head)
+    this.cyl(0.19, 0.19, 0.08, 0, 1.8, 0, this.mat.metal, 10, p)
+    this.box(0.16, 0.03, 0.16, 0, 1.78, 0.2, this.mat.metal, false, p)
+    this.scene.add(p)
+    this.collide(x, z, 0.7, 0.7)
+    return p
+  }
+
   /** Low-poly potted plant. */
   plant(x: number, z: number, s = 1) {
     this.cyl(0.32 * s, 0.24 * s, 0.6 * s, x, 0.3 * s, z, this.mat.mid, 10)
@@ -187,12 +245,11 @@ export class Kit {
   }
 
   /** Floor (tiled), ceiling and four walls. */
-  room(b: Bounds, h: number, tiles: [number, number], opts: { openFront?: boolean; openBack?: boolean } = {}) {
+  room(b: Bounds, h: number, tiles: [number, number], opts: { openFront?: boolean; openBack?: boolean; openTop?: boolean } = {}) {
     const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), lambert(0xffffff, { map: gridTexture(tiles) }))
     floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0, cz); floor.receiveShadow = true; this.scene.add(floor)
-    const ceil = this.box(w + 0.8, 0.3, d + 0.8, cx, h + 0.15, cz, this.mat.dark)
-    ceil.receiveShadow = false
+    if (!opts.openTop) this.box(w + 0.8, 0.3, d + 0.8, cx, h + 0.15, cz, this.mat.dark).receiveShadow = false
     this.box(0.4, h, d, b.x0 - 0.2, h / 2, cz, this.mat.wall)
     this.box(0.4, h, d, b.x1 + 0.2, h / 2, cz, this.mat.wall)
     if (!opts.openBack) this.box(w, h, 0.4, cx, h / 2, b.z0 - 0.2, this.mat.wall)
