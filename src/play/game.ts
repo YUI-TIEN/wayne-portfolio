@@ -28,6 +28,8 @@ export interface Floor {
   skippable?(): boolean
   /** Show the rules of this floor again (menu). */
   help?(): void
+  /** What Use would do at a distance, when nothing in arm's reach is under the crosshair. */
+  reach?(): Target | null
   /** Use pressed with nothing under the crosshair. */
   useAir?(): void
   /** Other keys while playing (digits as shortcuts). */
@@ -50,7 +52,8 @@ export class Game {
   readonly player: Player
   readonly camera = new THREE.PerspectiveCamera(68, 1, 0.1, 60)
   readonly reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-  readonly fx = { flash: 0, noise: 0 }
+  /** `hold` freezes the floor for a few frames on impact, `slow` runs it at a third speed; seconds left. */
+  readonly fx = { flash: 0, noise: 0, hold: 0, slow: 0 }
   /** The player's own lamp: one for the whole game, floors only set its strength. */
   readonly lamp = new THREE.PointLight(0xffffff, 2, 6, 1.4)
   kit = new Kit()
@@ -173,7 +176,7 @@ export class Game {
     for (const o of [...this.camera.children]) if (o !== this.lamp) this.camera.remove(o)
     this.kit.scene.add(this.camera)
     this.lamp.intensity = 2
-    this.ui.viewfinder(false)
+    this.fx.hold = this.fx.slow = 0
     const f = make(this)
     this.floor = f
     this.player.place(...f.spawn)
@@ -375,17 +378,20 @@ export class Game {
     const time = now / 1000
     const f = this.floor
     if (!f) return
+    let fdt = dt
+    if (this.fx.hold > 0) { this.fx.hold -= dt; fdt *= 0.04 } else if (this.fx.slow > 0) { this.fx.slow -= dt; fdt *= 0.32 }
 
     if (this.mode === 'play') {
-      if (this.player.update(dt, this.input, f.bounds, this.kit.colliders)) this.sfx.step()
+      if (this.player.update(this.player.grounded ? dt : fdt, this.input, f.bounds, this.kit.colliders, this.kit.platforms)) this.sfx.step()
     } else if (this.mode === 'title') {
       // Attract mode behind the title screen: a slow drift through the lobby.
       this.player.yaw = Math.sin(time * 0.12) * 0.6
       this.player.pitch = -0.02 + Math.sin(time * 0.2) * 0.04
       this.player.pos.set(Math.sin(time * 0.1) * 2.2, 1.6, f.spawn[1] + 0.5 + Math.cos(time * 0.13) * 1.2)
     }
-    f.update(dt, time, this.mode === 'play')
-    for (const tick of this.kit.tickers) tick(dt, time)
+    Object.assign(this.sfx.ear, { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z, yaw: this.player.yaw })
+    f.update(fdt, time, this.mode === 'play')
+    for (const tick of this.kit.tickers) tick(fdt, time)
     this.player.apply(dt)
 
     if (this.mode === 'play') {
@@ -395,6 +401,7 @@ export class Game {
       // Labels of things that can be used now start with the verb; anything else does not block a throw.
       this.aim = this.target?.label().startsWith('[') ? null : this.throwAim()
       if (this.aim) this.target = null
+      if (!this.aim && !this.target?.label().startsWith('[')) this.target = f.reach?.() ?? this.target
       this.ui.target(this.target ? this.target.label() : this.aim ? `[${this.verb}] ${this.t.throwTo}: ${this.aim.name()}` : null, this.target?.peek?.() ?? '')
       this.ui.objective(f.objective())
       this.ui.clickHint(this.input.needsClick)

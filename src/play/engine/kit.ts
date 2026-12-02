@@ -4,7 +4,10 @@ import * as THREE from 'three'
 // shapes that the dither pass turns into 1-bit art, so there is no asset
 // pipeline to maintain.
 
-export interface AABB { x0: number; x1: number; z0: number; z1: number }
+/** `y0`/`y1` limit a collider to a height range; without them it is a full-height wall. */
+export interface AABB { x0: number; x1: number; z0: number; z1: number; y0?: number; y1?: number }
+/** Something to stand on. One-way: the player can come up through it. */
+export interface Platform { x0: number; x1: number; z0: number; z1: number; top: number; off?: boolean }
 export interface Bounds { x0: number; x1: number; z0: number; z1: number }
 
 /** Something the crosshair can land on. Floors create these; the engine displays and triggers them. */
@@ -57,9 +60,10 @@ export class Kit {
   readonly scene = new THREE.Scene()
   readonly colliders: AABB[] = []
   readonly interact: THREE.Object3D[] = []
-  /** Small self-running props; the game calls these every frame. */
+  readonly platforms: Platform[] = []
   /** Places a held thing can be thrown into. `name()` is null while that makes no sense. */
   readonly throws: { pos: THREE.Vector3; name: () => string | null; use: () => void }[] = []
+  /** Small self-running props; the game calls these every frame. */
   readonly tickers: ((dt: number, time: number) => void)[] = []
   readonly mat = {
     wall: lambert(0x6a6a6a), dark: lambert(0x3a3a3a), metal: lambert(0xd8d8d8), mid: lambert(0x9e9e9e),
