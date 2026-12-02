@@ -11,7 +11,8 @@ import { exitLift, shuffle, fieldNotes } from './common'
 // Boss: context loss. The bay reboots, every sign goes blank, and the player
 // rebuilds recall from fragments that say what they are linked to.
 
-const SHIFT = 10
+const SHIFT = 12
+const BELT = 6
 const LAYOUT: Record<StationKey, { x: number; z: number }> = {
   MEMORY: { x: -8, z: -4 }, MODEL: { x: 8, z: -4 }, TOOLS: { x: -8, z: 5 }, GUARD: { x: 8, z: 5 },
 }
@@ -149,7 +150,7 @@ export function createDeployBay(g: Game): Floor {
   let fog: number | null = null
   let fogShown = 0
   const visited = new Set<StationKey>()
-  const flights: { pk: Packet; from: THREE.Vector3; to: THREE.Vector3; t: number; correct: boolean }[] = []
+  const flights: { pk: Packet; from: THREE.Vector3; to: THREE.Vector3; t: number; correct: boolean; dur: number }[] = []
   const mission = new Mission(g, 'l4', t.bay, {
     begin: startShift,
     step: () => fog === null ? 0 : 1,
@@ -222,6 +223,7 @@ export function createDeployBay(g: Game): Floor {
     const path = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, from.distanceTo(to)), st.pathMat)
     path.position.copy(from).lerp(to, 0.5); path.lookAt(to.x, 0.02, to.z); kit.scene.add(path)
     stations[key] = st
+    kit.throws.push({ pos: recvPos, name: () => held ? (st.known ? key : t.fog.unknown) : null, use: () => route(key) })
   }
   const beltMarker = marker(kit.scene)
   fieldNotes(g, 'l4', [[-11.2, -7.0], [11.2, 2.2], [3.4, -10.6]])
@@ -271,7 +273,7 @@ export function createDeployBay(g: Game): Floor {
     const st = stations[key]
     kit.scene.attach(pk.mesh)
     const correct = pk.req.to === key
-    flights.push({ pk, from: pk.mesh.position.clone(), to: st.recvPos.clone(), t: 0, correct })
+    flights.push({ pk, from: pk.mesh.position.clone(), to: st.recvPos.clone(), t: 0, correct, dur: 0.28 + st.recvPos.distanceTo(g.camera.position) * 0.035 })
     if (correct) { st.anim = 1; st.path = 1 }
 
     if (fog !== null) {
@@ -307,9 +309,11 @@ export function createDeployBay(g: Game): Floor {
 
   function buildQueue() {
     const pool = t.requests
-    const guard = shuffle(pool.filter((r) => r.to === 'GUARD')).slice(0, 3)
-    const rest = shuffle(pool.filter((r) => r.to !== 'GUARD')).slice(0, SHIFT - guard.length)
-    return shuffle([...guard, ...rest])
+    const pick = (guard: boolean, hard: boolean, n: number) => shuffle(pool.filter((r) => (r.to === 'GUARD') === guard && !!r.hard === hard)).slice(0, n)
+    // Plain ones first, to learn the stations. Then requests that hide a broken
+    // rule behind an ordinary one, and ones that sound forbidden but are cleared.
+    const plain = pick(false, false, 7)
+    return [...shuffle([...plain.slice(0, 3), ...pick(true, false, 1)]), ...shuffle([...plain.slice(3), ...pick(true, false, 1), ...pick(true, true, 2), ...pick(false, true, 1)])].slice(0, SHIFT)
   }
 
   function startShift() {
@@ -342,6 +346,7 @@ export function createDeployBay(g: Game): Floor {
     skip: () => mission.finish(true),
     skippable: () => mission.running,
     help: () => mission.help(),
+    get answers() { return { held: held?.req.to ?? '' } },
     objective() {
       if (!mission.running) return t.doneObj
       if (fog !== null) return held ? t.fog.obj : t.fog.wait
@@ -358,9 +363,13 @@ export function createDeployBay(g: Game): Floor {
         }
         if (visited.size === 4) g.unlock('walk')
         spawnIn -= dt * g.pace
-        if (spawnIn <= 0 && issued < queue.length && belt.length < 4) {
-          spawn(queue[issued++])
-          spawnIn = fog !== null || issued < 3 ? 1.2 : 4.5
+        if (spawnIn <= 0 && issued < queue.length) {
+          if (belt.length >= BELT) { mission.bad(t.backlog, t.backlogBody); spawnIn = 12 }
+          else {
+            spawn(queue[issued++])
+            // The shift speeds up.
+            spawnIn = fog !== null || issued < 3 ? 1.2 : Math.max(4.8, 9.4 - issued * 0.4)
+          }
         }
         if (fog === null && processed >= SHIFT && flights.length === 0) reboot()
         else if (fog === 0 && flights.length === 0) mission.finish()
@@ -384,10 +393,11 @@ export function createDeployBay(g: Game): Floor {
 
       for (let i = flights.length - 1; i >= 0; i--) {
         const f = flights[i]
-        f.t += dt / 0.32
+        f.t += dt / f.dur
         const e = Math.min(1, f.t)
         f.pk.mesh.position.lerpVectors(f.from, f.to, e)
-        f.pk.mesh.position.y += Math.sin(e * Math.PI) * 0.6
+        f.pk.mesh.position.y += Math.sin(e * Math.PI) * (f.dur - 0.28) * 4.2
+        f.pk.mesh.rotation.x += dt * 9
         f.pk.mesh.scale.setScalar(0.42 * (1 - e * 0.6))
         if (f.t >= 1) {
           kit.scene.remove(f.pk.mesh); flights.splice(i, 1)

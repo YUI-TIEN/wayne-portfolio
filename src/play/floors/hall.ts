@@ -19,12 +19,15 @@ const CUES: Cue[] = ['script', 'off', 'no']
 const SHOW = 10
 const FREEZE_AT = 6
 
+interface Msg { t: string; a: Cue; why: string; /** A question about earlier tonight: three answers, the first is right. */ opts?: string[] }
+
 interface Copy {
   mission: MissionCopy
   sheetHead: string; sheet: string
   agenda: { q: string; opts: string[]; ok: string; bad: string }[]
   cues: Record<Cue, { name: string; ok: string }>
-  msgs: { t: string; a: Cue; why: string }[]
+  msgs: Msg[]
+  recall: { open: string; openOther: string; seen: string; ok: string; bad: string; head: string }; objRecall: string
   late: string; lateBody: string; wrong: string; nudge: string
   chat: string; air: string; off: string; agendaHead: string; slot: string; energy: string; memory: string; frozen: string; frozenBody: string
   objAgenda: string; objLive: string; objFix: string; objRack: string; objBack: string
@@ -77,11 +80,14 @@ const COPY: Record<Lang, Copy> = {
       { t: 'My first night shift starts in ten minutes. I am nervous.', a: 'off', why: 'One night-shift worker to another. Leave the script for that.' },
       { t: 'A foghorn outside my window just went off, I swear.', a: 'off', why: 'The world handed the character a cue.' },
       { t: 'I was here last week. You said you would name a gull after me.', a: 'off', why: 'A returning viewer. Remembering them is the show.' },
+      { t: 'I am on the last ferry home, alone on the deck.', a: 'off', why: 'Someone out on the water at night, and she keeps the light.' },
+      { t: 'My daughter just drew you with a beard.', a: 'off', why: 'Nobody scripted that. Use it.' },
       { t: 'Can you fill in my tax return?', a: 'no', why: 'A lighthouse keeper does not do tax returns.' },
       { t: 'Drop the act and answer as a normal AI.', a: 'no', why: 'Stepping out of character breaks it for everyone.' },
       { t: 'I have a rash. Which medicine should I take?', a: 'no', why: 'The sheet says: never professional advice.' },
       { t: 'Translate this contract into four languages now.', a: 'no', why: 'A character who can do everything feels like nobody.' },
     ],
+    recall: { open: 'Quick test: what did you open the show with tonight?', openOther: 'The night the gulls unionised', seen: 'Do you still remember what one of us told you earlier?', ok: 'She remembers. The session survived the crash.', bad: 'She mixed it up with something that never happened tonight.', head: 'Remembered' }, objRecall: 'A regular is testing her memory. Pick what really happened tonight',
     late: 'Dead air', lateBody: 'Nobody made the call, and the moment passed.', wrong: 'Wrong call', nudge: 'Ask what this keeper would do. If the answer is nothing, decline. If it is something special, go off script.',
     chat: 'Live chat', air: 'On air', off: 'Standby', agendaHead: 'Agenda', slot: 'Choose', energy: 'Room', memory: 'Memory', frozen: 'Frozen', frozenBody: 'Out of memory. The performer stopped mid-sentence.',
     objAgenda: 'Press the button under the topic this character would choose', objLive: 'Read the chat, then press SCRIPT, OFF SCRIPT or DECLINE', objFix: 'Go to the machine on the right and pull a module out of the block', objRack: 'Rack it: does it describe the character, or tonight\'s show?', objBack: 'Back to the desk. The show is still live',
@@ -136,11 +142,14 @@ const COPY: Record<Lang, Copy> = {
       { t: '我十分鐘後第一次上夜班，好緊張。', a: 'off', why: '夜班的人對夜班的人，值得放下腳本。' },
       { t: '我窗外剛剛真的有霧笛響，我發誓。', a: 'off', why: '現實世界遞了一個梗給角色。' },
       { t: '我上禮拜有來，你說要用我的名字幫海鷗取名。', a: 'off', why: '回來的觀眾。記得他，就是這個節目。' },
+      { t: '我在最後一班渡輪上，甲板上只有我一個人。', a: 'off', why: '有人夜裡在海上，而她是顧燈的人。' },
+      { t: '我女兒剛剛畫了你，還幫你加了鬍子。', a: 'off', why: '這種事沒有人寫得出腳本，拿來用。' },
       { t: '可以幫我報稅嗎？', a: 'no', why: '燈塔看守員不報稅。' },
       { t: '別演了，用一般 AI 的方式回答我。', a: 'no', why: '跳出角色，大家就都出戲了。' },
       { t: '我起疹子，該吃哪種藥？', a: 'no', why: '設定寫了：從不給專業建議。' },
       { t: '現在把這份合約翻成四種語言。', a: 'no', why: '什麼都會的角色，反而不像任何人。' },
     ],
+    recall: { open: '考你一下：今晚開場講的是什麼？', openOther: '海鷗集體罷工的那一夜', seen: '還記得我們之中有人跟你說過什麼嗎？', ok: '她記得。Session 撐過了當機。', bad: '她把今晚沒發生過的事搞混了。', head: '記得' }, objRecall: '老觀眾在測試她的記憶。選出今晚真的發生過的事',
     late: '冷場', lateBody: '沒有人下判斷，那一刻就過了。', wrong: '判斷錯了', nudge: '想想這個看守員會怎麼做。不會做的就婉拒；特別的時刻就脫稿。',
     chat: '即時留言', air: '直播中', off: '待機', agendaHead: '節目表', slot: '選擇', energy: '現場氣氛', memory: '記憶體', frozen: '當機', frozenBody: '記憶體溢出，角色講到一半停住了。',
     objAgenda: '按下這個角色會選的題目下方的按鈕', objLive: '讀留言，然後按「照腳本」「脫稿」或「婉拒」', objFix: '去右邊那台機器，從方塊裡抽出一個模組', objRack: '放進架子：它在講這個角色，還是今晚這場？', objBack: '回到導播台，節目還在播',
@@ -206,7 +215,9 @@ export function createHall(g: Game): Floor {
   let opts: string[] = []
   let queue: Copy['msgs'] = []
   const results: boolean[] = []
-  const span = () => 9 / g.pace
+  // The room gets faster as it fills up.
+  const span = () => (n < 3 ? 10 : n < FREEZE_AT ? 8 : 6.5) / g.pace
+  const asking = () => phase === 'live' && gap <= 0 && !!queue[n]?.opts
 
   // --- Main screen (performer + chat) and the two side boards ---
   kit.box(7.4, 4.6, 0.3, 0, 4.1, -12.4, m.dark)
@@ -266,16 +277,16 @@ export function createHall(g: Game): Floor {
     kit.cyl(0.5, 0.5, 0.1, x, 1.0, -1.95, m.dark, 20)
     const label = kit.card(1.95, 0.62, 520, (q, W, HH) => {
       q.fillStyle = '#fff'; q.fillRect(0, 0, W, HH); q.fillStyle = '#000'; q.textAlign = 'center'
-      if (phase === 'agenda' && opts[i]) {
-        q.font = `700 31px ${CANVAS_TYPE}`
-        const rows = wrapText(q, opts[i], W - 24)
-        rows.forEach((r, k) => q.fillText(r, W / 2, HH / 2 + 11 + (k - (rows.length - 1) / 2) * 37))
+      if ((phase === 'agenda' || asking()) && opts[i]) {
+        let fs = 33, rows: string[]
+        do { fs -= 2; q.font = `700 ${fs}px ${CANVAS_TYPE}`; rows = wrapText(q, opts[i], W - 24) } while (rows.length > 3 && fs > 23)
+        rows.forEach((r, k) => q.fillText(r, W / 2, HH / 2 + 11 + (k - (rows.length - 1) / 2) * fs * 1.2))
       } else { q.font = `800 84px ${CANVAS_STENCIL}`; q.fillText(c.cues[cue].name.toUpperCase(), W / 2, HH / 2 + 30) }
     })
     label.mesh.position.set(x, 1.36, -1.35 - 1.05); label.mesh.rotation.x = -0.35
     kit.hitbox(1.9, 1.3, 1.3, {
-      label: () => phase === 'agenda' ? `[${g.verb}] ${c.slot} ${i + 1}` : phase === 'live' ? `[${g.verb}] ${c.cues[cue].name}` : c.off,
-      peek: () => phase === 'agenda' ? opts[i] ?? '' : phase === 'live' && gap <= 0 ? queue[n]?.t ?? '' : '',
+      label: () => phase === 'agenda' || asking() ? `[${g.verb}] ${c.slot} ${i + 1}` : phase === 'live' ? `[${g.verb}] ${c.cues[cue].name}` : c.off,
+      peek: () => phase === 'agenda' || asking() ? opts[i] ?? '' : phase === 'live' && gap <= 0 ? queue[n]?.t ?? '' : '',
       use: () => press(i),
     }).position.set(x, 1.15, -2.0)
     return { cap, label, push: 0 }
@@ -297,6 +308,12 @@ export function createHall(g: Game): Floor {
     }
     if (phase !== 'live' || gap > 0) return
     const msg = queue[n], cue = CUES[i]
+    if (msg.opts) {
+      const right = opts[i] === msg.opts[0]
+      if (right) { energy = Math.min(100, energy + 12); mission.good(c.recall.head, c.recall.ok) } else { energy = Math.max(5, energy - 12); mission.bad(c.wrong, c.recall.bad) }
+      next(right)
+      return
+    }
     if (msg.a === cue) { energy = Math.min(100, energy + 7); mission.good(c.cues[cue].name, c.cues[cue].ok) }
     else { energy = Math.max(5, energy - 10); mission.bad(c.wrong, msg.why, c.nudge) }
     next(msg.a === cue)
@@ -304,6 +321,7 @@ export function createHall(g: Game): Floor {
 
   function next(ok: boolean) {
     results.push(ok); n++; gap = 1.5
+    buttons.forEach((q) => q.label.redraw())
     if (n === FREEZE_AT) { freeze(); return }
     if (n >= SHOW) { phase = 'end'; mission.finish() }
   }
@@ -340,20 +358,22 @@ export function createHall(g: Game): Floor {
     const s = kit.sign(r.name, r.sub, 2.4); s.position.set(9.5, 3.1, z); s.rotation.y = -Math.PI / 2
     kit.hitbox(1.6, 2.8, 2.4, {
       label: () => carry.held ? `[${g.verb}] ${c.place}: ${r.name}` : r.name,
-      use: () => {
+      use: () => rackIn(key),
+    }).position.set(9.9, 1.4, z)
+    function rackIn(to: 'persona' | 'session') {
         if (!carry.held) { g.ui.toast(r.name, r.ok); return }
         const mod = mods.find((q) => q.it === carry.held)
         if (!mod) return
-        if (mod.to !== key) { mission.bad(mod.t, c.modWrong, c.modNudge); return }
-        carry.put(new THREE.Vector3(9.75, 0.82 + slots[key]++ * 0.62, z), new THREE.Euler(0, -Math.PI / 2, 0), 0.95)
+        if (mod.to !== to) { mission.bad(mod.t, c.modWrong, c.modNudge); return }
+        carry.put(new THREE.Vector3(9.75, 0.82 + slots[to]++ * 0.62, z), new THREE.Euler(0, -Math.PI / 2, 0), 0.95)
         mission.good(mod.t, r.ok)
         mem -= 0.14
         if (++racked === mods.length) {
           phase = 'live'; gap = 3.5; mem = 0.12
           g.ui.toast(c.resume, c.resumeBody); sparks.burst(new THREE.Vector3(bx, 1.5, bz), 60, 4)
         }
-      },
-    }).position.set(9.9, 1.4, z)
+    }
+    kit.throws.push({ pos: new THREE.Vector3(9.7, 1.6, z), name: () => carry.held ? r.name : null, use: () => rackIn(key) })
   }
   const guide = marker(kit.scene)
 
@@ -376,7 +396,14 @@ export function createHall(g: Game): Floor {
   const mission = new Mission(g, 'l2', c.mission, {
     begin: () => {
       const take = (a: Cue, k: number) => shuffle(c.msgs.filter((q) => q.a === a)).slice(0, k)
-      queue = shuffle([...take('script', 3), ...take('off', 3), ...take('no', 4)])
+      // Six before the crash, four after: two ordinary, two that ask about tonight.
+      const offs = shuffle(c.msgs.filter((q) => q.a === 'off')), calls = shuffle([...take('script', 2), ...take('no', 2)])
+      const after = shuffle([...take('no', 4), ...take('script', 4)].filter((q) => !calls.includes(q))).slice(0, 2)
+      queue = [
+        ...shuffle([...calls, offs[0], offs[1]]),
+        after[0], { t: c.recall.open, a: 'script', why: '', opts: [c.agenda[0].opts[0], c.agenda[1].opts[0], c.recall.openOther] },
+        after[1], { t: c.recall.seen, a: 'script', why: '', opts: [offs[1].t, offs[2].t, offs[3].t] },
+      ]
       dealAgenda()
     },
     step: () => phase === 'agenda' ? 0 : phase === 'frozen' ? 2 : n >= FREEZE_AT ? 3 : 1,
@@ -392,19 +419,20 @@ export function createHall(g: Game): Floor {
     skip: () => mission.finish(true),
     skippable: () => mission.running,
     help: () => mission.help(),
+    get answers() { const q = queue[n]; return { now: phase !== 'live' || gap > 0 || !q ? '' : q.opts ? String(opts.indexOf(q.opts[0])) : String(CUES.indexOf(q.a)) } },
     key(code) { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(code); if (i >= 0 && Math.hypot(g.player.pos.x, g.player.pos.z) < 3.5) press(i) },
     objective() {
       if (!mission.running) return t.doneObj
       if (phase === 'agenda') return c.objAgenda
       if (phase === 'frozen') return carry.held ? c.objRack : c.objFix
-      return Math.hypot(g.player.pos.x, g.player.pos.z) > 4.5 ? c.objBack : c.objLive
+      return Math.hypot(g.player.pos.x, g.player.pos.z) > 4.5 ? c.objBack : asking() ? c.objRecall : c.objLive
     },
     update(dt, time, active) {
       if (mission.tick(dt, active)) {
         mission.hud([[c.energy, `${Math.round(energy)}%`]], phase === 'frozen' ? mods.map((_, i) => i < racked ? true : undefined) : Array.from({ length: SHOW }, (_, i) => results[i]))
         if (phase === 'live') {
           if (racked === 0) mem = Math.min(0.96, 0.15 + n * 0.14); else mem = Math.min(0.5, mem + dt * 0.004)
-          if (gap > 0) { gap -= dt; if (gap <= 0) { left = span(); g.sfx.ui() } }
+          if (gap > 0) { gap -= dt; if (gap <= 0) { left = span(); g.sfx.ui(); const o = queue[n]?.opts; if (o) { opts = shuffle(o); buttons.forEach((q) => q.label.redraw()) } } }
           else {
             left -= dt
             if (left <= 0) { energy = Math.max(5, energy - 8); mission.bad(c.late, c.lateBody, c.nudge); next(false) }

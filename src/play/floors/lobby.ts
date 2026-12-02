@@ -5,6 +5,7 @@ import { h, button } from '../ui'
 import { fill, type FloorId } from '../i18n'
 import { CONTRACTS, MAIN_FLOORS, allCleared, nextFloor } from './contracts'
 import { GUIDE, NOTES_PER_FLOOR } from './guide'
+import { clock as runTime } from './mission'
 
 // The hub: a double-height hall lit by low sun through three tall windows.
 // Everything a hurried visitor needs is one interaction away: the lift
@@ -153,7 +154,7 @@ export function createLobby(g: Game): Floor {
       // The workshop's button appears once the six floors are done.
       const stops: FloorId[] = allCleared(g.save.cleared) ? [...MAIN_FLOORS, 'ws'] : MAIN_FLOORS
       for (const f of stops) {
-        const b = button(`${t.floors[f]}${g.save.cleared.includes(f) ? '  ✓' : ''}${f === next ? '  · ' + t.liftNext : ''}`, () => {
+        const b = button(`${t.floors[f]}${g.save.best[f] ? `  ✓ ${g.save.best[f].rank} · ${runTime(g.save.best[f].time)}` : g.save.cleared.includes(f) ? '  ✓' : ''}${f === next ? '  · ' + t.liftNext : ''}`, () => {
           g.ui.sheet(null)
           g.sfx.lift()
           riding = true

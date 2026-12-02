@@ -33,7 +33,7 @@ export interface Floor {
   /** Other keys while playing (digits as shortcuts). */
   key?(code: string): void
   /** Puzzle key for scripts/play-through.mjs (the speaker map is only drawn, so a test cannot read it). */
-  answers?: Record<number, string>
+  answers?: Record<string, string>
 }
 export type FloorFactory = (g: Game) => Floor
 
@@ -61,6 +61,8 @@ export class Game {
   private readonly ray = new THREE.Raycaster()
   private readonly center = new THREE.Vector2(0, 0)
   private target: Target | null = null
+  /** Far receiver under the crosshair while something is in hand: Use throws. */
+  private aim: Kit['throws'][number] | null = null
   private sheetEsc: (() => void) | null = null
   private sheetOpenedAt = 0
   private resumedAt = 0
@@ -180,7 +182,7 @@ export class Game {
     this.ui.stats([]); this.ui.steps(null); this.ui.hand(null); this.ui.skipButton(false)
     // Radio lines are about the floor they were said on; don't carry them across.
     this.ui.clearRadio()
-    this.ui.step(); this.ui.hideStepCard()
+    this.ui.step(); this.ui.hideStepCard(); this.ui.chain(0)
     this.ui.objective(f.objective())
     this.music.setTheme(f.music ?? 'silent')
     this.fadeTo = 0
@@ -322,9 +324,25 @@ export class Game {
     return [h('span', { class: 'label' }, t.paletteLabel), pal, h('span', { class: 'label' }, t.oncallLabel), call]
   }
 
+  /** The receiver closest to the crosshair, within a few degrees and out of arm's reach. */
+  private throwAim() {
+    let best: Kit['throws'][number] | null = null, near = 0.14
+    const dir = this.ray.ray.direction
+    for (const r of this.kit.throws) {
+      if (r.name() === null) continue
+      const to = r.pos.clone().sub(this.camera.position), d = to.length()
+      if (d < 2.6 || d > 22) continue
+      // The target looks smaller far away; keep a minimum so it stays friendly.
+      const a = to.angleTo(dir)
+      if (a < near) { near = a; best = r }
+    }
+    return best
+  }
+
   private use() {
     if (this.mode !== 'play') return
     if (this.target) this.target.use()
+    else if (this.aim) { this.sfx.toss(); this.aim.use() }
     else this.floor?.useAir?.()
   }
 
@@ -374,7 +392,10 @@ export class Game {
       this.ray.setFromCamera(this.center, this.camera)
       const hit = this.ray.intersectObjects(this.kit.interact, false)[0]
       this.target = hit ? (hit.object.userData.target as Target) : null
-      this.ui.target(this.target ? this.target.label() : null, this.target?.peek?.() ?? '')
+      // Labels of things that can be used now start with the verb; anything else does not block a throw.
+      this.aim = this.target?.label().startsWith('[') ? null : this.throwAim()
+      if (this.aim) this.target = null
+      this.ui.target(this.target ? this.target.label() : this.aim ? `[${this.verb}] ${this.t.throwTo}: ${this.aim.name()}` : null, this.target?.peek?.() ?? '')
       this.ui.objective(f.objective())
       this.ui.clickHint(this.input.needsClick)
     } else { this.target = null; this.ui.clickHint(false) }

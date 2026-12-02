@@ -5,6 +5,8 @@ import type { Grain, RenderStyle } from './render'
 // (private mode, blocked site data), so every access is guarded and the game
 // works the same without it.
 
+export type Rank = 'S' | 'A' | 'B' | 'C'
+
 export interface SaveData {
   v: 1
   lang?: Lang
@@ -26,12 +28,14 @@ export interface SaveData {
   /** Field notes read, as "floor-index". */
   notes: string[]
   bestBay?: number
+  /** Best run per floor. */
+  best: Partial<Record<FloorId, { rank: Rank; time: number }>>
 }
 
 const KEY = 'the-stack-save-v1'
 // Sound and music default on: nothing plays until the player clicks "Enter",
 // and both can be switched off from the title screen or the menu.
-const fresh = (): SaveData => ({ v: 1, sound: true, music: true, cleared: [], rules: [], achs: [], heard: [], notes: [] })
+const fresh = (): SaveData => ({ v: 1, sound: true, music: true, cleared: [], rules: [], achs: [], heard: [], notes: [], best: {} })
 
 export function loadSave(): SaveData {
   try {

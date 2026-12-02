@@ -29,6 +29,7 @@ interface Copy {
   mapHead: string; voice: string; port: string; plug: string; line: string; lineHint: string; pick: string
   canary: string; canaryBody: string; canaryWait: string; canaryWaitBody: string; passed: string; passedBody: string
   wrongPort: string; wrongPortBody: string; portNudge: string
+  alarm: string; alarmBody: string; pull: string; pulled: string; pulledBody: string; cascade: string; cascadeBody: string; objPull: string
   drift: string; driftBody: string; driftRadio: string[]
   adapter: string; adapterHint: string; adapterPick: string; fit: string; fitted: string; fittedBody: string; wrongAdapter: string; wrongAdapterBody: string; noAdapter: string; noAdapterBody: string; driftNudge: string; notYet: string
   meter: string; perMonth: string; down: string
@@ -68,6 +69,7 @@ const COPY: Record<Lang, Copy> = {
     mapHead: 'Speaker map', voice: 'Voice', port: 'Port', plug: 'plug', line: 'Voice line', lineHint: 'Find its port on the speaker map, then plug it in.', pick: 'Take down line',
     canary: 'Canary', canaryBody: 'One line is live on local. Watch it before moving the next.', canaryWait: 'Canary still running', canaryWaitBody: 'Moving two at once means not knowing which one broke.', passed: 'Line stable', passedBody: 'Downstream did not notice.',
     wrongPort: 'Wrong speaker', wrongPortBody: 'Downstream would have heard someone else\'s voice.', portNudge: 'The speaker map on the left wall pairs each voice with its port.',
+    alarm: 'Canary is failing', alarmBody: 'Downstream hears static. Pull that line out now.', pull: 'Pull it out', pulled: 'Rolled back', pulledBody: 'Caught on one line out of seven. Plug it in again; it was a bad start, not a bad port.', cascade: 'Left in too long', cascadeBody: 'Downstream lost a minute of sound. Watch the canary and pull it the moment it fails.', objPull: 'The canary is failing. Pull the line out of port {p}',
     drift: 'Contract drift', driftBody: 'The new engine changed the plug on the last three ports.', driftRadio: ['There it is. The new engine runs fine, and it broke the contract.', 'Do not force the old plug in. Fit an adapter first: old shape to round.'],
     adapter: 'Adapter', adapterHint: 'Fit it to the port whose voice uses this plug shape.', adapterPick: 'Take adapter', fit: 'Fit adapter', fitted: 'Adapter fitted', fittedBody: 'Old contract on the outside, new engine on the inside.',
     wrongAdapter: 'Wrong shape', wrongAdapterBody: 'The voice that belongs to this port has a different plug.', noAdapter: 'Chain reaction', noAdapterBody: 'The plug does not fit the new port. Everything downstream flickered. Fit an adapter first.', driftNudge: 'Read the map: port, then voice, then that voice\'s plug shape. That is the adapter you need.', notYet: 'Not needed yet',
@@ -106,6 +108,7 @@ const COPY: Record<Lang, Copy> = {
     mapHead: 'Speaker map', voice: '聲線', port: 'Port', plug: '插頭', line: '聲線', lineHint: '在 speaker map 上找到它的 port，插進去。', pick: '取下聲線',
     canary: 'Canary', canaryBody: '一條已經在本地上線。看它穩了，再搬下一條。', canaryWait: 'Canary 還在跑', canaryWaitBody: '一次搬兩條，出事就不知道是哪一條。', passed: '這條穩了', passedBody: '下游完全沒感覺。',
     wrongPort: '講話的人不對', wrongPortBody: '下游會聽到別人的聲音。', portNudge: '左邊牆上的 speaker map，寫了每條聲線對應哪個 port。',
+    alarm: 'Canary 出錯了', alarmBody: '下游聽到雜音，馬上把那條線拔出來。', pull: '拔出來', pulled: '已退回', pulledBody: '七條裡只壞了一條，就抓到了。再插一次就好，是啟動沒成功，不是 port 的問題。', cascade: '拔得太慢', cascadeBody: '下游斷了一分鐘的聲音。盯著 canary，一出錯就拔。', objPull: 'Canary 出錯了，把 port {p} 的線拔出來',
     drift: '合約漂移', driftBody: '新引擎把最後三個 port 的插頭換掉了。', driftRadio: ['來了。新引擎自己跑得很好，但它破壞了合約。', '不要硬插。先裝轉接器：舊形狀轉圓形。'],
     adapter: '轉接器', adapterHint: '哪個 port 的聲線用這種插頭，就裝在那個 port。', adapterPick: '拿轉接器', fit: '裝上轉接器', fitted: '轉接器裝好了', fittedBody: '外面還是舊合約，裡面是新引擎。',
     wrongAdapter: '形狀不對', wrongAdapterBody: '屬於這個 port 的聲線，插頭不是這個形狀。', noAdapter: '連鎖反應', noAdapterBody: '插頭跟新 port 不合，下游整串閃了一下。先裝轉接器。', driftNudge: '看 map：先找 port，再看是哪條聲線，再看它的插頭形狀，就知道要哪個轉接器。', notYet: '現在還用不到',
@@ -152,6 +155,9 @@ export function createShaft(g: Game): Floor {
   // --- State ---
   let stage: 'pipe' | 'run' | 'move' = 'pipe'
   let runT = 0, canary = 0, canaryPort: Port | null = null, moved = 0, cost = COST, drifted = false
+  /** Two of the first lines fail their canary once; `alarm` is the time left to pull it. */
+  const faults = new Set([1 + Math.floor(Math.random() * 2), 4 + Math.floor(Math.random() * 2)])
+  let alarm = 0, failing = false
   const on = c.checks.map(() => false)
   const order = shuffle(c.checks.map((_, i) => i))
 
@@ -222,8 +228,8 @@ export function createShaft(g: Game): Floor {
     kit.cyl(0.3, 0.3, 0.14, x, 1.15, -6.88, m.metal, 18).rotation.x = Math.PI / 2
     kit.cyl(0.18, 0.18, 0.16, x, 1.15, -6.86, m.off, 18).rotation.x = Math.PI / 2
     kit.hitbox(1.9, 3.0, 1.0, {
-      label: () => carry.held ? `[${g.verb}] ${carry.held.id.startsWith('ad') ? c.fit + ': ' : ''}${c.port} ${SPK[i]}` : `${c.port} ${SPK[i]}`,
-      peek: () => p.done ? c.passed : p.drift ? (p.adapter ? c.fitted : `${c.plug} ${GLYPH.cir}`) : `${c.plug} ${GLYPH[shapes[voice]]}`,
+      label: () => p === canaryPort && alarm > 0 ? `[${g.verb}] ${c.pull}` : carry.held ? `[${g.verb}] ${carry.held.id.startsWith('ad') ? c.fit + ': ' : ''}${c.port} ${SPK[i]}` : `${c.port} ${SPK[i]}`,
+      peek: () => p === canaryPort ? (alarm > 0 ? c.alarm : c.canary) : p.done ? c.passed : p.drift ? (p.adapter ? c.fitted : `${c.plug} ${GLYPH.cir}`) : `${c.plug} ${GLYPH[shapes[voice]]}`,
       use: () => plug(p),
     }).position.set(x, 1.5, -6.6)
     ports.push(p)
@@ -277,7 +283,8 @@ export function createShaft(g: Game): Floor {
 
   function plug(p: Port) {
     const it = carry.held
-    if (!it) { g.ui.toast(`${c.port} ${SPK[p.i]}`, p.done ? c.passed : `${c.plug} ${p.drift ? GLYPH.cir : GLYPH[shapes[p.voice]]}`); return }
+    if (p === canaryPort && alarm > 0) { rollBack(true); return }
+    if (!it) { g.ui.toast(`${c.port} ${SPK[p.i]}`, p === canaryPort ? c.canaryWait : p.done ? c.passed : `${c.plug} ${p.drift ? GLYPH.cir : GLYPH[shapes[p.voice]]}`); return }
     if (p.done) return
     if (it.id.startsWith('ad')) {
       if (p.adapter) return
@@ -294,8 +301,21 @@ export function createShaft(g: Game): Floor {
     }
     carry.put(new THREE.Vector3(p.x, 1.15, -6.6), new THREE.Euler(Math.PI / 2, 0, 0), 0.8)
     lines[v].obj.children.forEach((o) => { if ((o as THREE.Mesh).geometry instanceof THREE.PlaneGeometry) o.visible = false })
-    p.done = true; p.redraw(); canary = 3.2 / g.pace; canaryPort = p
+    p.done = true; p.redraw(); canary = 3.2 / g.pace; canaryPort = p; alarm = 0; failing = faults.delete(moved)
     g.ui.toast(c.canary, c.canaryBody); g.sfx.pick()
+  }
+
+  /** Take the failing line back out; it returns to its place and can be tried again. */
+  function rollBack(inTime: boolean) {
+    const p = canaryPort
+    if (!p) return
+    const it = lines[p.voice]
+    canaryPort = null; canary = 0; alarm = 0
+    p.done = false; p.lamp.material = m.off; p.redraw()
+    it.obj.children.forEach((o) => { o.visible = true })
+    carry.recall(it); setTimeout(() => { cables[p.voice].visible = true }, 500)
+    if (inTime) mission.good(c.pulled, c.pulledBody)
+    else { sparks.burst(new THREE.Vector3(p.x, 2.2, -6.6), 80, 5); mission.bad(c.cascade, c.cascadeBody) }
   }
 
   function settle() {
@@ -353,7 +373,7 @@ export function createShaft(g: Game): Floor {
 
   return {
     id: 'l3', title: t.floors.l3, music: 'shaft', bounds: { x0: -8.6, x1: 8.6, z0: -7.6, z1: 8.6 }, spawn: [0, 6.8, 0],
-    answers: Object.fromEntries(portOf.map((p, v) => [v + 1, SPK[p]])),
+    get answers() { return { ...Object.fromEntries(portOf.map((p, v) => [v + 1, SPK[p]])), alarm: alarm > 0 && canaryPort ? SPK[canaryPort.i] : '', canary: canary > 0 ? '1' : '' } },
     enter: () => mission.briefing(),
     skip: () => mission.finish(true),
     skippable: () => mission.running,
@@ -362,6 +382,7 @@ export function createShaft(g: Game): Floor {
       if (!mission.running) return t.doneObj
       if (stage === 'pipe') return c.objPipe
       if (stage === 'run') return c.objRun
+      if (alarm > 0 && canaryPort) return c.objPull.replace('{p}', SPK[canaryPort.i])
       if (canary > 0) return c.objCanary
       if (carry.held) return carry.held.id.startsWith('ad') ? c.objFit : c.objPort
       return drifted ? c.objAdapter : c.objLine
@@ -377,7 +398,12 @@ export function createShaft(g: Game): Floor {
             mission.good(c.winner, c.winnerBody)
           }
         }
-        if (canary > 0) { canary -= dt; if (canary <= 0) { canary = 0; settle() } }
+        if (alarm > 0) { alarm -= dt; if (alarm <= 0) rollBack(false) }
+        else if (canary > 0) {
+          canary -= dt
+          if (failing && canary < 1.8 / g.pace) { failing = false; alarm = 7 / g.pace; g.sfx.alarm(); g.fx.noise = 0.5; g.ui.toast(c.alarm, c.alarmBody, 'bad') }
+          else if (canary <= 0) { canary = 0; settle() }
+        }
       }
       cost += (COST * (1 - moved / LINES) - cost) * Math.min(1, dt * 1.6)
       if (moved === LINES && cost < 60) cost = 0
@@ -389,14 +415,14 @@ export function createShaft(g: Game): Floor {
         else d.position.y += (9.6 + i * 0.1 - d.position.y) * Math.min(1, dt)
       })
       go.position.y = 1.02 - (stage === 'pipe' ? 0 : 0.1)
-      if (canaryPort) canaryPort.lamp.material = Math.sin(time * 14) > 0 ? m.bright : m.off
+      if (canaryPort) canaryPort.lamp.material = Math.sin(time * (alarm > 0 ? 40 : 14)) > 0 ? m.bright : m.off
       cloud.position.y = cloudY + (g.reduceMotion ? 0 : Math.sin(time * 0.5) * 0.12)
       skyLight.intensity = 15 * (0.35 + 0.65 * (1 - moved / LINES))
       carry.update(dt)
       // Arrow on the next thing to touch, never on the answer.
       const free = lines.find((_, v) => !ports[portOf[v]].done)
-      guide.visible = mission.running && !carry.held && canary === 0 && (stage === 'pipe' || (stage === 'move' && !!free && !drifted))
-      const gp = stage === 'pipe' ? new THREE.Vector3(ex, 3.0, -2.2) : free?.home ?? new THREE.Vector3()
+      guide.visible = mission.running && !carry.held && (alarm > 0 || canary === 0 && (stage === 'pipe' || (stage === 'move' && !!free && !drifted)))
+      const gp = alarm > 0 && canaryPort ? new THREE.Vector3(canaryPort.x, 2.4, -6.5) : stage === 'pipe' ? new THREE.Vector3(ex, 3.0, -2.2) : free?.home ?? new THREE.Vector3()
       guide.position.set(gp.x, gp.y + (stage === 'pipe' ? 0 : 1.1) + (g.reduceMotion ? 0 : Math.sin(time * 4) * 0.1), gp.z); guide.rotation.y += dt * 2
       meter.update(dt, time); sparks.update(dt); dust(dt, time)
     },

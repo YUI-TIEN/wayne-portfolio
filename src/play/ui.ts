@@ -74,6 +74,20 @@ export class UI {
     if (o.textContent !== text) o.textContent = text
   }
 
+  private chainTimer = 0
+  /** Correct moves in a row, beside the crosshair. 0 clears it, with a crack if there was one to lose. */
+  chain(n: number) {
+    const el = $('chain')
+    if (n < 2) { if (el.textContent) { el.className = 'lost'; setTimeout(() => { if (el.className === 'lost') { el.textContent = ''; el.className = '' } }, 350) } return }
+    el.textContent = '×' + n
+    el.className = ''
+    void el.offsetWidth
+    el.className = n >= 5 ? 'hit hot' : 'hit'
+    // It sits where the player reads, so it only stays for a moment.
+    clearTimeout(this.chainTimer)
+    this.chainTimer = window.setTimeout(() => el.classList.add('rest'), 1100)
+  }
+
   /** Title card for a new step. It never takes control away. */
   stepCard(head: string, name: string, line: string, boss = false) {
     const el = $('stepCard')

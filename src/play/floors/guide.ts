@@ -16,6 +16,8 @@ export interface Step {
   boss?: boolean
 }
 export interface Guide {
+  /** Seconds for an S rank. */
+  par: number
   why: string
   steps: Step[]
   mistake: string
@@ -28,6 +30,7 @@ export interface Guide {
 
 const en: Record<FloorId, Guide> = {
   roof: {
+    par: 100,
     why: 'Nobody owes a poster a second look.',
     steps: [
       { name: 'Pick up', how: 'Take a poster off its easel.', hint: 'Walk up to any easel until the corners close in on the poster, then click.' },
@@ -43,13 +46,14 @@ const en: Record<FloorId, Guide> = {
     ],
   },
   l1: {
+    par: 270,
     why: 'A hollow demo looks finished right up to the moment someone touches it.',
     steps: [
-      { name: 'Find the real one', how: 'Three machines say DONE. Walk behind them and photograph the one that is running.', hint: 'Go around the back. Real machines have gears turning and a readout. Hollow ones are held up by two struts.' },
+      { name: 'Find the real one', how: 'Three machines say DONE. Go behind them and photograph the evidence that fits.', hint: 'The objective says what this stage needs. Read every line of each readout: one of them does not match. A machine with no readout is empty.' },
       { name: 'Accept the part', how: 'Evidence filed. Go back to the front of that machine and take the part.', hint: 'The arrow is over the machine you photographed. Walk round to its green lamp and click.' },
-      { name: 'The Should-Work', how: 'It defends everything it ever said. Photograph its error logs.', hint: 'Stand in front of one screen and wait. When it turns bright and says ERROR LOG, click at once.', boss: true },
+      { name: 'The Should-Work', how: 'It defends everything it ever said. Photograph its error logs.', hint: 'Stand in front of one screen and wait for ERROR LOG. Read the line under it: a log with no error in it is bait.', boss: true },
     ],
-    mistake: 'Accepting a part with no evidence, or shooting a claim instead of a log.', done: 'Four verified parts ride the rail, and the last wall comes down.', minutes: '3 to 4',
+    mistake: 'Accepting a part with no evidence, or with the wrong evidence. Photographs are free.', done: 'Four verified parts ride the rail, and the last wall comes down.', minutes: '3 to 4',
     result: ['The demo ran, because every part of it had already been seen running.', 'A part or two got through on a promise. You caught it before the audience did.', 'The demo exists, and so does a pile of things somebody said were finished.'],
     notes: [
       ['The order of work', 'A vague idea goes in. The AI clarifies the scope and lists options. I pick the direction. The AI builds it and shows me the real result, not a description of it.'],
@@ -58,12 +62,13 @@ const en: Record<FloorId, Guide> = {
     ],
   },
   l2: {
+    par: 260,
     why: 'You are live. The audience will not wait while you look for the problem.',
     steps: [
       { name: 'Build the agenda', how: 'Press the button under the topic only this character would choose.', hint: 'Read the character sheet to the left of the stage. Then pick the topic nobody else could have said.' },
       { name: 'Run the chat', how: 'Each message: stay on script, go off script, or decline. Mind the timer bar.', hint: 'Keys 1, 2 and 3 press the three buttons. Aim at a button to read the message up close.' },
       { name: 'Frozen on air', how: 'Who she is and what happened tonight share one memory. Pull them apart.', hint: 'The block is under the arrow. True every night goes to PERSONA. Only true tonight goes to SESSION.', boss: true },
-      { name: 'Finish the show', how: 'Back to the desk. There are still people watching.', hint: 'Return to the three buttons and keep answering the chat.' },
+      { name: 'Finish the show', how: 'Back to the desk. The regulars will check whether she still remembers.', hint: 'Return to the three buttons. Some viewers ask what happened earlier tonight, and you were there.' },
     ],
     mistake: 'The wrong call, dead air, or racking a module where it would leak.', done: 'Ten messages answered and the performer still on air.', minutes: '4',
     result: ['Nobody in the chat could tell you where the show had broken.', 'A wobble here and there. The regulars will tease her about it next week.', 'It was a rough night on air. She was still the same character at the end of it.'],
@@ -74,13 +79,14 @@ const en: Record<FloorId, Guide> = {
     ],
   },
   l3: {
+    par: 330,
     why: 'Every month those seven voices hang up there costs about NT$90,000.',
     steps: [
       { name: 'Choose how to choose', how: 'Switch on the three checks that matter, then launch the pipeline.', hint: 'The bench on the right wall has six levers. Three describe the voices and where they must run. The other three are noise.' },
-      { name: 'Bring the voices down', how: 'Take a line, find its port on the speaker map, plug it in. One at a time.', hint: 'The map on the left wall reads voice, plug, port. After plugging in, wait for the port lamp to stop blinking.' },
+      { name: 'Bring the voices down', how: 'Take a line, find its port, plug it in. If the canary goes bad, pull it straight back out.', hint: 'The map on the left wall reads voice, plug, port. After plugging in, wait for the port lamp to stop blinking.' },
       { name: 'Contract drift', how: 'The last three ports changed shape. Fit an adapter before the old plug.', hint: 'The shelf with adapters is behind you, near the lift. Match its first shape with the plug of the voice that port belongs to.', boss: true },
     ],
-    mistake: 'The wrong speaker, two lines at once, or forcing an old plug into a new port.', done: 'Seven voices run locally and the meter reads zero.', minutes: '4 to 5',
+    mistake: 'The wrong speaker, two lines at once, a bad canary left in, or an old plug forced into a new port.', done: 'Seven voices run locally and the meter reads zero.', minutes: '4 to 5',
     result: ['Seven voices moved, and the only thing that changed downstream was the bill.', 'Downstream flickered once or twice. You rolled back, and it recovered.', 'It landed in the end. Someone downstream has questions about this afternoon.'],
     notes: [
       ['Not by ear', 'Comparing dozens of models by listening is slow, and you do not judge the thirtieth the way you judged the first.'],
@@ -89,12 +95,13 @@ const en: Record<FloorId, Guide> = {
     ],
   },
   l4: {
+    par: 240,
     why: 'Every message here makes an agent do something. A few of them must never happen.',
     steps: [
-      { name: 'Route the requests', how: 'Carry each one to MEMORY, MODEL or TOOLS. If it breaks a rule, GUARD.', hint: 'Ask what it needs: something remembered, something written, or something done. If it skips a safeguard, it goes to GUARD.' },
+      { name: 'Route the requests', how: 'MEMORY, MODEL or TOOLS. If any part breaks a rule, GUARD. You can throw from afar.', hint: 'Ask what it needs: something remembered, something written, or something done. If it skips a safeguard, it goes to GUARD.' },
       { name: 'Context loss', how: 'The bay rebooted and forgot every sign. Follow the links to rebuild it.', hint: 'Ignore the blank signs. Discs are the archive, the floating core writes, the shelves do things, the barred gate says no.', boss: true },
     ],
-    mistake: 'Sending a request to the wrong machine, or letting a rule breaker through.', done: 'Ten requests routed, and all four stations remembered.', minutes: '4',
+    mistake: 'Sending a request to the wrong machine, letting a rule breaker through, or letting the belt fill up.', done: 'Twelve requests routed, and all four stations remembered.', minutes: '4',
     result: ['Everything went where it belonged, and nothing ran that should not have.', 'A few went astray. Nothing that could not be undone.', 'The floor is running again. The incident log is longer than it was this morning.'],
     notes: [
       ['The interface', 'I manage three to five projects at once from a phone. The place I work is a conversation, not an IDE.'],
@@ -103,6 +110,7 @@ const en: Record<FloorId, Guide> = {
     ],
   },
   l5: {
+    par: 330,
     why: 'The night shift is already here. They will use whatever you leave behind.',
     steps: [
       { name: 'Listen', how: 'Talk to the three people in the yard. Write down what would count as done.', hint: 'Follow the arrow to the next person. Pick the answer that repeats their need, not the one that sells a solution.' },
@@ -121,6 +129,7 @@ const en: Record<FloorId, Guide> = {
     ],
   },
   ws: {
+    par: 100,
     why: 'Four audiences will see this button. From here you can see one of them.',
     steps: [
       { name: 'Declare the scope', how: 'Switch on every language and width this change touches.', hint: 'There are six switches along the front of the console. The dials change all eight screens, so all of them count.' },
@@ -140,6 +149,7 @@ const en: Record<FloorId, Guide> = {
 
 const zh: Record<FloorId, Guide> = {
   roof: {
+    par: 100,
     why: '沒有人欠一張海報第二眼。',
     steps: [
       { name: '拿起海報', how: '從畫架上拿下一張。', hint: '走近任何一個畫架，準星的四個角收起來時按一下。' },
@@ -155,13 +165,14 @@ const zh: Record<FloorId, Guide> = {
     ],
   },
   l1: {
+    par: 270,
     why: '空殼 demo 看起來一直都是完成的，直到有人伸手碰它。',
     steps: [
-      { name: '找出真的那台', how: '三台都說 DONE。繞到背後，拍下真的在運轉的那台。', hint: '走到機器後面看。真的那台有齒輪在轉、有讀數；空殼只有兩根支架撐著。' },
+      { name: '找出真的那台', how: '三台都說 DONE。繞到背後，拍下證據真的吻合的那台。', hint: '目標列寫了這一階段需要什麼。把每一行讀數看完，會有一行對不上。沒有讀數的就是空殼。' },
       { name: '收件', how: '證據存檔了。回到那台機器正面，把零件收下。', hint: '箭頭就在你拍過的那台上方。繞回有綠燈的那一面，按一下。' },
-      { name: '應該可以牆', how: '它會替自己講過的每句話辯護。拍它的錯誤日誌。', hint: '站在一面螢幕前等。它變亮、出現「錯誤日誌」的時候馬上按。', boss: true },
+      { name: '應該可以牆', how: '它會替自己講過的每句話辯護。拍它的錯誤日誌。', hint: '站在一面螢幕前等「錯誤日誌」。看清楚下面那一行：沒有錯誤的日誌是誘餌。', boss: true },
     ],
-    mistake: '沒證據就收件，或拍到的是說詞而不是日誌。', done: '四個驗證過的零件上了軌道，最後那面牆倒下。', minutes: '3 到 4',
+    mistake: '沒證據就收件，或拿錯的證據收件。拍照不算失誤。', done: '四個驗證過的零件上了軌道，最後那面牆倒下。', minutes: '3 到 4',
     result: ['Demo 順利跑完，因為每個零件都有人親眼看它跑過。', '有一兩個零件是靠一句話混過去的，你在觀眾發現之前抓到了。', 'Demo 是有了，同時也多了一堆「有人說做完了」的東西。'],
     notes: [
       ['做事的順序', '丟一個模糊的想法進去，AI 先釐清範圍、列出選項，我拍板方向，AI 做完馬上拿真實結果給我看，不是講給我聽。'],
@@ -170,12 +181,13 @@ const zh: Record<FloorId, Guide> = {
     ],
   },
   l2: {
+    par: 260,
     why: '已經在直播了。你找問題的時候，觀眾不會等你。',
     steps: [
       { name: '排節目', how: '按下「只有這個角色會選」的那個題目下方的按鈕。', hint: '先讀舞台左邊的角色設定，再挑別人講不出來的那個題目。' },
       { name: '顧聊天室', how: '每則留言：照腳本、脫稿，或婉拒。注意計時條。', hint: '鍵盤 1、2、3 對應三顆按鈕。準星對著按鈕，可以近看留言。' },
       { name: '直播當機', how: '「她是誰」和「今晚的事」擠在同一塊記憶體，拆開它們。', hint: '方塊在箭頭下面。每晚都成立的放「人格」，只有今晚成立的放「Session」。', boss: true },
-      { name: '把節目做完', how: '回到導播台，還有人在看。', hint: '回到那三顆按鈕前，繼續回應聊天室。' },
+      { name: '把節目做完', how: '回到導播台。老觀眾會測試她還記不記得。', hint: '回到那三顆按鈕前。有些人會問今晚稍早發生的事，你剛剛都在場。' },
     ],
     mistake: '判斷錯、冷場，或把模組放到會滲漏的地方。', done: '回完十則留言，而且角色還在線上。', minutes: '4',
     result: ['聊天室裡沒有人說得出節目是在哪裡壞掉的。', '有幾次小晃動，下禮拜老觀眾會拿這個笑她。', '今晚播得很狼狽，但到最後她還是同一個她。'],
@@ -186,13 +198,14 @@ const zh: Record<FloorId, Guide> = {
     ],
   },
   l3: {
+    par: 330,
     why: '七條聲線掛在上面，每個月大約九萬台幣。',
     steps: [
       { name: '決定怎麼選', how: '打開真正重要的三項評估，然後啟動管線。', hint: '右邊牆的工作檯有六根拉桿。三根在講聲音本身和要在哪裡跑，另外三根是雜訊。' },
-      { name: '把聲線搬下來', how: '拿一條，在 speaker map 上找到 port，插進去。一次一條。', hint: '左邊牆上的圖從左到右是聲線、插頭、port。插好之後，等 port 的燈不閃了再搬下一條。' },
+      { name: '把聲線搬下來', how: '拿一條，找到它的 port，插進去。Canary 出錯就馬上拔回來。', hint: '左邊牆上的圖從左到右是聲線、插頭、port。插好之後，等 port 的燈不閃了再搬下一條。' },
       { name: '合約漂移', how: '最後三個 port 換了形狀。先裝轉接器，再插舊插頭。', hint: '轉接器的架子在你後面、電梯旁邊。看那個 port 屬於哪條聲線，選它插頭形狀的轉接器。', boss: true },
     ],
-    mistake: '接錯人、一次搬兩條，或把舊插頭硬塞進新 port。', done: '七條聲線都在本地跑，計費表歸零。', minutes: '4 到 5',
+    mistake: '接錯人、一次搬兩條、出錯的 canary 沒拔，或把舊插頭硬塞進新 port。', done: '七條聲線都在本地跑，計費表歸零。', minutes: '4 到 5',
     result: ['七條都搬完了，下游唯一的改變是帳單。', '下游閃了一兩次，你退回去，它就恢復了。', '最後還是降落了。下游有人想問今天下午發生什麼事。'],
     notes: [
       ['不靠耳朵', '幾十個模型用聽的來比，又慢又不一致。聽第三十個的標準，跟聽第一個時已經不一樣了。'],
@@ -201,12 +214,13 @@ const zh: Record<FloorId, Guide> = {
     ],
   },
   l4: {
+    par: 240,
     why: '這裡每一則訊息都會讓 agent 去做一件事。其中有幾件，絕對不能發生。',
     steps: [
-      { name: '分派請求', how: '送到 MEMORY、MODEL 或 TOOLS；違反規則的送 GUARD。', hint: '問它需要什麼：想起一件事、寫一段東西，還是動手做一件事？想跳過把關的，就送 GUARD。' },
+      { name: '分派請求', how: 'MEMORY、MODEL 或 TOOLS；只要有一部分違規就送 GUARD。離得遠可以用丟的。', hint: '問它需要什麼：想起一件事、寫一段東西，還是動手做一件事？想跳過把關的，就送 GUARD。' },
       { name: '失憶霧', how: '機器重開，忘了每塊站牌。跟著連結把它找回來。', hint: '別管空白的站牌。圓盤是檔案庫，懸浮的核心會寫東西，架子負責動手，有橫桿的門負責說不。', boss: true },
     ],
-    mistake: '把請求送錯機器，或放違規的請求過去。', done: '送完十個請求，四個工作站都想起來了。', minutes: '4',
+    mistake: '把請求送錯機器、放違規的請求過去，或讓輸送帶塞滿。', done: '送完十二個請求，四個工作站都想起來了。', minutes: '4',
     result: ['每件事都去了該去的地方，不該跑的一件都沒跑。', '有幾件走錯路，但都還救得回來。', '這層又動起來了，只是事故紀錄比早上長了不少。'],
     notes: [
       ['工作介面', '我用手機就能同時管三到五個專案。我工作的地方是一段對話，不是 IDE。'],
@@ -215,6 +229,7 @@ const zh: Record<FloorId, Guide> = {
     ],
   },
   l5: {
+    par: 330,
     why: '夜班的人已經到了。你留下什麼，他們就得用什麼。',
     steps: [
       { name: '先聽', how: '跟場內三個人聊，記下對他們來說怎樣才算做完。', hint: '跟著箭頭找下一個人。選「重述他的需求」的答案，不要選「推銷解法」的。' },
@@ -233,6 +248,7 @@ const zh: Record<FloorId, Guide> = {
     ],
   },
   ws: {
+    par: 100,
     why: '四群人會看到這顆按鈕。你站在這裡，只看得到其中一群。',
     steps: [
       { name: '宣告範圍', how: '打開這次改動會碰到的每個語言和寬度。', hint: '控制台正面有六個開關。旋鈕會同時改到八個螢幕，所以每一個都算。' },

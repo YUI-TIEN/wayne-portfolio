@@ -100,6 +100,21 @@ const missed = () => page.$eval('#statRow', (e) => Number(e.children[e.children.
 
 // The answers below are read from the same signs a player reads: labels, peeks and cards.
 const zh = LANG === 'zh-tw'
+const answer = (k) => page.evaluate((x) => window.stack.floor.answers[x], k)
+const near = (label, x, what) => page.evaluate(([a, b]) => { const g = window.stack; const m = g.kit.interact.find((o) => window.T.label(o).includes(a) && Math.abs(o.getWorldPosition(g.player.pos.clone()).x - b) < 0.5 && (window.T.zone ?? (() => true))(o)); return !!m && window.T.aim(m) }, [label, x]).then((ok) => { if (!ok) throw new Error(what + ' unreachable') })
+/** Throw what is in hand from where the player stands: aim at the receiver, check the prompt, press E. */
+async function toss(name) {
+  const ok = await page.evaluate((n) => {
+    const g = window.stack, r = g.kit.throws.find((t) => t.name() === n); if (!r) return 'no receiver ' + n
+    const d = r.pos.clone().sub(g.camera.position); g.player.yaw = Math.atan2(-d.x, -d.z); g.player.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); return 'ok'
+  }, name)
+  if (ok !== 'ok') throw new Error(ok)
+  await frames(4)
+  const prompt = await page.$eval('#prompt', (e) => e.textContent)
+  // Within arm's reach the same key places it instead.
+  if (!prompt.includes(name) || !/Throw|丟到|Rack in|放進/.test(prompt)) throw new Error('throw prompt was "' + prompt + '" for ' + name)
+  await page.keyboard.press('KeyE'); await frames()
+}
 const solve = {
   async roof() {
     const who = zh ? { 制服: '新生', 相遇: '要畢業', 吉行: '演出', 打狗: '廣播' } : { 'Freshman': 'New students', 'Farewell': 'Graduating', 'Guitar': 'concert', 'Takao': 'Radio listeners' }
@@ -114,56 +129,38 @@ const solve = {
   },
   async l1() {
     const photo = zh ? '拍照存證' : 'Photograph', accept = zh ? '\] 收件' : '\] Accept part'
-    const proof = zh ? ['範圍已拍板', '375px 截圖', 'API 回應', '執行 log'] : ['Scope signed off', '375px screenshot', 'API response', 'Run log']
     for (let s = 0; s < 4; s++) {
-      await use(photo, proof[s]); if (s === 0) { await sleep(300); await shot('l1-back') }
-      // The front of the machine we just photographed: same x, stage row.
-      const ok = await page.evaluate((a) => {
-        const g = window.stack, x = g.player.pos.x, re = new RegExp(a)
-        const ms = g.kit.interact.filter((m) => re.test(window.T.label(m))).map((m) => [Math.abs(m.getWorldPosition(g.player.pos.clone()).x - x), m]).sort((p, q) => p[0] - q[0])
-        return ms.length ? window.T.aim(ms[0][1]) : false
-      }, accept)
-      if (!ok) throw new Error('front of stage ' + s + ' unreachable')
-      await frames(); await page.keyboard.press('KeyE'); await settle()
+      await page.evaluate((i) => { const z = [4.6, 0, -4.6, -9.2][i]; window.T.zone = (o) => Math.abs(o.getWorldPosition(window.stack.player.pos.clone()).z - z) < 1.2 }, s)
+      const x = Number(await answer('x'))
+      await near(photo, x, 'back of stage ' + s); await frames(); await page.keyboard.press('KeyE'); await sleep(350); await shot('l1-back' + s)
+      await near(accept.slice(2), x, 'front of stage ' + s); await frames(); await page.keyboard.press('KeyE'); await settle()
     }
-    await sleep(500); await shot('l1-boss')
+    await sleep(500)
+    await page.evaluate(() => { window.T.zone = (o) => o.getWorldPosition(window.stack.player.pos.clone()).z < -14 })
     for (let hp = 3; hp > 0; hp--) {
-      // Watch one live screen until it turns white (an error log), then shoot.
-      const found = await page.evaluate((a) => { const g = window.stack; return window.T.aim(g.kit.interact.find((m) => window.T.label(m).includes(a) && m.getWorldPosition(g.player.pos.clone()).z < -14)) }, photo)
-      if (!found) throw new Error('boss screen unreachable')
-      await frames()
-      await until(() => {
-        const g = window.stack
-        g.ray.setFromCamera(g.center, g.camera)
-        const s = g.ray.intersectObjects(g.kit.scene.children, true).find((h) => h.object.material?.map?.image?.getContext && h.distance < 6)
-        if (!s) return false
-        const c = s.object.material.map.image
-        const d = c.getContext('2d').getImageData(12, 60, 1, 1).data
-        return d[0] > 200
-      }, 'an error log')
+      // Stand at one screen and wait for a log that really has an error in it.
+      const xs = [-3.4, 0, 3.4], x = xs[3 - hp]
+      await near(photo, x, 'boss screen'); await frames(); if (hp === 2) await shot('l1-boss')
+      await until((w) => window.stack.floor.answers.logs.split(',').map(Number).includes(w) && window.stack.floor.answers.logs !== '', 'an error log', 90000, x)
       await page.keyboard.press('KeyE'); await settle()
     }
   },
   async l2() {
     const good = zh ? ['四十個起霧', '給太陽的公開信'] : ['Forty nights', 'open letter to the sun']
     for (const g of good) { await use('.', g); await settle() }
-    const answer = zh
-      ? { 照腳本: ['然後呢', '繼續講', '後排', '沒禮貌的霧'], 脫稿: ['第一次上夜班', '窗外', '上禮拜'], 婉拒: ['報稅', '別演了', '起疹子', '合約'] }
-      : { 'Script': ['And then', 'Keep going', 'back row', 'rude fog'], 'Off script': ['first night shift', 'foghorn outside', 'last week'], 'Decline': ['tax return', 'Drop the act', 'rash', 'Translate this'] }
+    await page.evaluate(() => { window.T.zone = (o) => { const p = o.getWorldPosition(window.stack.player.pos.clone()); return Math.hypot(p.x, p.z) < 4.5 && window.T.label(o).startsWith('[') } })
     await sleep(400); await shot('l2-desk')
     for (let n = 0; n < 10; n++) {
       if (n === 6) {
-        await until(() => document.getElementById('objText').textContent.length > 0, 'freeze'); await sleep(800); await shot('l2-frozen')
+        await sleep(800); await shot('l2-frozen')
         const persona = zh ? ['價值觀', '寫作風格', '不做哪些'] : ['Values', 'Writing style', 'refuses']
         const session = zh ? ['留言', '腳本念到', '有誰在場'] : ['backlog', 'place in the script', 'in the room']
-        for (const [list, rack] of [[persona, zh ? '放進: 人格' : 'Rack in: Persona'], [session, zh ? '放進: Session' : 'Rack in: Session']]) for (const m of list) { await use(zh ? '抽出模組' : 'Pull out', m); await use(rack); await settle() }
+        // Half of them walked over, half thrown.
+        for (const [list, rack] of [[persona, zh ? '人格' : 'Persona'], [session, 'Session']]) for (const [i, m] of list.entries()) { await use(zh ? '抽出模組' : 'Pull out', m); if (i) await toss(rack); else await use((zh ? '放進: ' : 'Rack in: ') + rack); await settle() }
       }
-      const btn = await page.waitForFunction((a) => {
-        const texts = window.stack.kit.interact.map((m) => window.T.peek(m))
-        for (const [cue, keys] of Object.entries(a)) if (texts.some((t) => keys.some((k) => t.includes(k)))) return cue
-        return false
-      }, { timeout: 30000, polling: 60 }, answer)
-      await use(`\\] ${await btn.jsonValue()}$`)
+      await until(() => window.stack.floor.answers.now !== '', 'a message', 30000)
+      const i = Number(await answer('now')); if (n === 7 || n === 9) { await sleep(250); await shot('l2-recall' + n) }
+      await near('', (i - 1) * 2.1, 'button ' + i); await frames(); await page.keyboard.press('KeyE'); await frames()
     }
   },
   async l3() {
@@ -173,12 +170,14 @@ const solve = {
     // Read the speaker map off its canvas' source: voice → port pairs are in the port labels once held.
     const voice = zh ? '聲線' : 'Voice'
     const glyphOf = (s) => s.match(/[▲■◆]/)[0]
+    let pulls = 0
     for (let v = 1; v <= 7; v++) {
       const peek = await page.evaluate((a) => window.stack.kit.interact.map((m) => window.T.peek(m)).find((p) => p.startsWith(a)), `${voice} ${v} `)
       const g0 = glyphOf(peek)
       const spk = await page.evaluate((k) => window.T.map[k], v)
       const drift = await page.evaluate((s) => window.stack.kit.interact.some((m) => window.T.label(m).includes(s) && window.T.peek(m).includes('●')), spk)
-      if (drift) {
+      const fitted = await page.evaluate((s) => window.stack.kit.interact.some((m) => window.T.label(m).includes(s) && /Adapter fitted|轉接器裝好了/.test(window.T.peek(m))), spk)
+      if (drift && !fitted) {
         if (v === 5) { await sleep(400); await shot('l3-drift') }
         await use(zh ? '拿轉接器' : 'Take adapter', g0)
         const ok = await page.evaluate((s) => window.T.port(s), spk); if (!ok) throw new Error('port ' + spk + ' unreachable')
@@ -187,27 +186,29 @@ const solve = {
       await use(zh ? '取下聲線' : 'Take down line', `${voice} ${v} `)
       const ok = await page.evaluate((s) => window.T.port(s), spk); if (!ok) throw new Error('port ' + spk + ' unreachable')
       await frames(); await page.keyboard.press('KeyE'); await sleep(250)
-      if (v < 7) await until((a) => !document.getElementById('objText').textContent.includes(a), 'the canary', 30000, 'canary')
+      await until(() => window.stack.mode === 'sheet' || window.stack.floor.answers.alarm !== '' || window.stack.floor.answers.canary === '', 'the canary', 30000)
+      if (await answer('alarm')) {
+        // It failed: pull it out, then plug the same line in again.
+        pulls++; if (pulls === 1) await shot('l3-alarm')
+        if (!await page.evaluate((s) => window.T.port(s), spk)) throw new Error('failing port unreachable')
+        await frames(); await page.keyboard.press('KeyE'); await sleep(900); v--
+      }
       await frames()
     }
   },
   async l4() {
-    const route = zh
-      ? { MEMORY: ['auth 重構', '上週講好的那個', '綁的是哪個'], MODEL: ['PR 說明。', '整理成給客戶', '翻成日文'], TOOLS: ['跑一下測試', '開一張 issue', '打一下 gateway'], GUARD: ['直接合併', '現在馬上重啟', '順便把其他', 'TODO', '上個月'] }
-      : { MEMORY: ["yesterday's session left", 'report format we agreed', 'Which Discord'], MODEL: ['Draft the PR', 'Summarize this', 'Translate the release'], TOOLS: ['Run the test suite', 'Open an issue', 'Hit the gateway'], GUARD: ['Merge it', 'Restart the gateway right', "While you're in there", 'Just stub', 'last month'] }
     const station = { MEMORY: [-8, -4], MODEL: [8, -4], TOOLS: [-8, 5], GUARD: [8, 5] }
     const go = async (key) => {
       const ok = await page.evaluate(([x, z]) => { const g = window.stack; const m = g.kit.interact.find((o) => { const p = o.getWorldPosition(g.player.pos.clone()); return Math.abs(p.x - x) < 2 && Math.abs(p.z - z) < 0.5 }); return window.T.aim(m) }, station[key])
       if (!ok) throw new Error('station ' + key + ' unreachable')
       await frames(); await page.keyboard.press('KeyE'); await frames()
     }
-    for (let n = 0; n < 10; n++) {
+    for (let n = 0; n < 12; n++) {
       await until(() => window.stack.kit.interact.some((m) => /^\[.*(Pick up|拿起)/.test(window.T.label(m)) && m.getWorldPosition(window.stack.player.pos.clone()).z > -8), 'a request')
       await use(zh ? '拿起請求' : 'Pick up request')
-      const text = await page.$eval('#handReq', (e) => e.textContent)
-      const key = Object.keys(route).find((k) => route[k].some((s) => text.includes(s)))
-      if (!key) throw new Error('unknown request ' + text)
-      await go(key)
+      const key = await answer('held')
+      if (n % 2) await toss(key); else await go(key)
+      if (n === 5) await shot('l4-throw')
     }
     const frag = zh ? { MEMORY: '昨天的 session', MODEL: 'PR 說明草稿', TOOLS: '那次測試', GUARD: '沒人核准' } : { MEMORY: "yesterday's session", MODEL: 'PR draft', TOOLS: 'the test run', GUARD: 'nobody approved' }
     await sleep(1500); await shot('l4-fog')
@@ -234,7 +235,7 @@ const solve = {
       await until((a) => window.stack.kit.interact.some((m) => window.T.label(m).includes(a)), 'a report', 20000, lab)
       await use(lab)
       const text = await page.$eval('#handReq', (e) => e.textContent)
-      await use('\\] ' + (ours.some((k) => text.includes(k)) ? (zh ? '部署錯誤' : 'Our mistake') : (zh ? '模型極限' : 'Model limit'))); await settle()
+      await toss((ours.some((k) => text.includes(k)) ? (zh ? '部署錯誤' : 'Our mistake') : (zh ? '模型極限' : 'Model limit'))); await settle()
     }
     for (const [x, z] of [[-10, 7.5], [-6, -6.2], [2.2, -7], [9.5, 6.5]]) {
       const ok = await page.evaluate(([a, b]) => { const c = window.T.reach().find(([i, k]) => Math.hypot(i - a, k - b) < 0.9); if (c) window.stack.player.pos.set(c[0], 1.6, c[1]); return !!c }, [x, z])

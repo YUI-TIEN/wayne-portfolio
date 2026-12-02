@@ -107,6 +107,10 @@ A change is NOT done until, in this order:
     report mapping the game to the real work. Contracts live in
     `floors/contracts.ts`; stakes, steps, hints, outcomes and field notes in
     `floors/guide.ts` (each floor's `step()` indexes into its steps). The workshop (`ws`) appears once six are cleared.
+  - `Mission` also owns the chain counter and the S/A/B/C rank; `par` (seconds
+    for an S) is in `floors/guide.ts`. Receivers in `kit.throws` can be thrown
+    into from afar. Labels of usable targets start with `[verb]`; others never
+    block a throw. `answers` on a floor feeds the play-through: update both.
   - **Built by its own config** into `dist/play/` + `dist/play-assets/`. Kept
     out of `vite.config.ts` so the game cannot re-chunk the site's bundle.
   - Facts must match the site copy (case studies, how-i-work, design); no

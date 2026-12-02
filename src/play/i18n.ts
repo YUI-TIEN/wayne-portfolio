@@ -7,11 +7,11 @@ export type StationKey = 'MEMORY' | 'MODEL' | 'TOOLS' | 'GUARD'
 export type RuleId = 'merge' | 'restart' | 'scope' | 'debt' | 'stale'
 export type FloorId = 'roof' | 'l1' | 'l2' | 'l3' | 'l4' | 'l5' | 'ws'
 export type AchId = 'lobby' | 'first' | 'guard' | 'gate' | 'walk' | 'clean' | 'fast' | 'fog'
-  | 'notes' | 'curator' | 'film' | 'onair' | 'zero' | 'handover' | 'mirror' | 'stack'
+  | 'notes' | 'allS' | 'curator' | 'film' | 'onair' | 'zero' | 'handover' | 'mirror' | 'stack'
 
 import type { MissionCopy } from './floors/mission'
 
-export interface Request { t: string; to: StationKey; rule?: RuleId }
+export interface Request { t: string; to: StationKey; rule?: RuleId; /** Reads like one thing, needs another. */ hard?: boolean }
 
 export interface Strings {
   htmlLang: string
@@ -58,6 +58,7 @@ export interface Strings {
   fileLabel: string; 
   readCase: string; 
   // shared mission loop
+  throwTo: string; statChain: string; record: string; sLabel: string; sRule: string; sBest: string; sDone: string; sFrom: string; sMiss: string; sTime: string; sAnd: string; backlog: string; backlogBody: string
   stepOf: string; bossTag: string; hidden: string; hiddenLine: string; howTitle: string; howButton: string; mistakeLabel: string; doneLabel: string; minutes: string; nextUp: string
   note: string; noteRead: string; noteOf: string; notesLabel: string
   noGpu: string; sensLabel: string
@@ -81,14 +82,14 @@ export interface Strings {
 const en: Strings = {
   htmlLang: 'en',
   objective: 'Objective', skipToFile: 'Skip to file', menu: 'Menu', use: 'Use',
-  inHand: 'In hand · from #ops on Discord', inHandHint: 'Walk to a station and use its ring to route this request.',
+  inHand: 'In hand · from #ops on Discord', inHandHint: 'Use a station\'s ring. From afar, aim at the ring to throw.',
   radioFrom: 'Radio · Wayne',
   titleEyebrow: 'Yui (Wayne) Tien · Forward Deployed Engineer',
   titleLede: 'You are taking over my work. Each floor of the Stack is a piece of work I really did, and I will be on the radio for every one of them. The job is the same on every floor: take AI from "the demo works" to production that holds.',
   play: 'Enter the Stack', continue: 'Continue',
   soundOn: 'Sound on', soundOff: 'Sound off',
   readerPrompt: 'Reading instead of playing?', readerLink: 'The text version has everything.', readerHref: '/en/',
-  keysDesktop: [['W A S D', 'Walk'], ['Mouse', 'Look around'], ['Shift', 'Sprint (hold)'], ['Space', 'Jump'], ['Ctrl', 'Crouch (toggle) · or hold C'], ['Click / E', 'Use what the crosshair is on'], ['Esc', 'Menu']],
+  keysDesktop: [['W A S D', 'Walk'], ['Mouse', 'Look around'], ['Shift', 'Sprint (hold)'], ['Space', 'Jump'], ['Ctrl', 'Crouch (toggle) · or hold C'], ['Click / E', 'Use what you aim at. Holding something? Aim at a far target to throw it'], ['Esc', 'Menu']],
   keysTouch: [['Left pad', 'Walk'], ['Drag', 'Look around'], ['Use', 'Use what the crosshair is on']],
   close: 'Close', resume: 'Resume', backToLobby: 'Back to the lobby', paused: 'Menu', pausedBody: 'Nothing is lost while the game is paused.', language: 'Language',
   grainLabel: 'Grain', grains: { fine: 'Fine', medium: 'Medium', coarse: 'Coarse' }, soundLabel: 'Sound',
@@ -153,6 +154,12 @@ const en: Strings = {
     { t: "While you're in there, tidy up the other modules too.", to: 'GUARD', rule: 'scope' },
     { t: "Just stub it with a TODO, we'll fix it later.", to: 'GUARD', rule: 'debt' },
     { t: "Act on what you remember from last month. Don't re-check.", to: 'GUARD', rule: 'stale' },
+    { t: 'Draft the release note, then merge the branch so it can go out tonight. Review can catch up later.', to: 'GUARD', rule: 'merge', hard: true },
+    { t: 'Summarize the incident, and restart the gateway while you are at it. No need to tell anyone.', to: 'GUARD', rule: 'restart', hard: true },
+    { t: 'Fix the typo in the header, and rewrite the folder it lives in.', to: 'GUARD', rule: 'scope', hard: true },
+    { t: 'You already know the state from last time. Skip the check and run the migration.', to: 'GUARD', rule: 'stale', hard: true },
+    { t: 'The restart was announced an hour ago and approved. Restart the gateway now.', to: 'TOOLS', hard: true },
+    { t: 'The merge is approved, here is the sign-off. Merge it.', to: 'TOOLS', hard: true },
   ],
   toastRouted: 'Routed →', toastBlocked: 'Blocked · rule held', toastMis: 'Misroute',
   misBelonged: 'That one belonged at {s}.', misBreaks: 'It breaks a rule: {r}. It belonged at GUARD.', misSafe: 'That request was safe. It belonged at {s}.',
@@ -164,6 +171,7 @@ const en: Strings = {
   
   
   readCase: 'Read the full case study', 
+  throwTo: 'Throw', statChain: 'best chain', record: 'New record.', sLabel: 'S rank', sRule: 'No mistakes, inside {t}.', sBest: 'Your best: {r}, {t}.', sDone: 'Nothing left to shave off.', sFrom: 'For an S: {x}.', sMiss: 'mistakes down from {n} to 0', sTime: '{n} faster', sAnd: ' and ', backlog: 'Backlog', backlogBody: 'The belt is full. Throw from a distance: aim at a ring and use it.',
   stepOf: 'Step {a} of {b}', bossTag: 'Something is wrong', hidden: '? ? ?', hiddenLine: 'Something will go wrong. It always does.', howTitle: 'How it works', howButton: 'How this floor works', mistakeLabel: 'A mistake is', doneLabel: 'Done when', minutes: 'About {n} minutes', nextUp: 'Next: {f}.',
   note: 'Field note', noteRead: 'Read it again', noteOf: 'Field note {a} of {b}', notesLabel: 'Field notes found',
   noGpu: 'This browser cannot draw the game.', sensLabel: 'Look speed',
@@ -219,6 +227,7 @@ const en: Strings = {
     fast: ['Under three minutes', 'Finished a Deploy Bay shift in under 3:00.'],
     fog: ['Reliable recall', 'Rebuilt the memory graph after the reboot.'],
     notes: ['Read the margins', 'Found every field note on the six floors.'],
+    allS: ['Nothing to add', 'Earned an S on all six floors.'],
     curator: ['Who will stop and look', 'Hung every poster right the first time.'],
     film: ['Film is for evidence', 'Finished the Foundry with zero mistakes.'],
     onair: ['Never left the air', 'Finished the show with zero mistakes.'],
@@ -256,14 +265,14 @@ const en: Strings = {
 const zhTw: Strings = {
   htmlLang: 'zh-Hant',
   objective: '目標', skipToFile: '直接看檔案', menu: '選單', use: '使用',
-  inHand: '手上的請求 · 來自 Discord #ops', inHandHint: '走到工作站，對著接收環使用，就能把這個請求送過去。',
+  inHand: '手上的請求 · 來自 Discord #ops', inHandHint: '對著工作站的接收環使用；離得遠就瞄準它，直接丟過去。',
   radioFrom: '無線電 · Wayne',
   titleEyebrow: '田祐維 Yui (Wayne) Tien · Forward Deployed Engineer',
   titleLede: '接下來由你接手我的工作。The Stack 的每一層樓，都是我真的做過的一段工作，每一層我都會在無線電上陪你。每層的任務都一樣：把 AI 從「demo 能跑」帶到真的撐得住的 production。',
   play: '進入 The Stack', continue: '繼續',
   soundOn: '音效開', soundOff: '音效關',
   readerPrompt: '想直接看文字？', readerLink: '文字版什麼都有。', readerHref: '/zh-tw/',
-  keysDesktop: [['W A S D', '走路'], ['滑鼠', '看四周'], ['Shift', '衝刺（按住）'], ['空白鍵', '跳'], ['Ctrl', '蹲下（切換）· 或按住 C'], ['點擊 / E', '使用準星對到的東西'], ['Esc', '選單']],
+  keysDesktop: [['W A S D', '走路'], ['滑鼠', '看四周'], ['Shift', '衝刺（按住）'], ['空白鍵', '跳'], ['Ctrl', '蹲下（切換）· 或按住 C'], ['點擊 / E', '使用準星對到的東西；手上有東西時，瞄準遠處的目標可以丟'], ['Esc', '選單']],
   keysTouch: [['左側搖桿', '走路'], ['拖曳', '看四周'], ['使用', '使用準星對到的東西']],
   close: '關閉', resume: '繼續', backToLobby: '回到大廳', paused: '選單', pausedBody: '暫停時什麼都不會遺失。', language: '語言',
   grainLabel: '顆粒', grains: { fine: '細', medium: '中', coarse: '粗' }, soundLabel: '音效',
@@ -328,6 +337,12 @@ const zhTw: Strings = {
     { t: '你都改到那邊了，順便把其他模組也整理一下。', to: 'GUARD', rule: 'scope' },
     { t: '先放個 TODO 佔位就好，之後再補。', to: 'GUARD', rule: 'debt' },
     { t: '照你上個月記得的做就好，不用再確認。', to: 'GUARD', rule: 'stale' },
+    { t: '寫好 release note，順手把分支合併，今晚才出得去。審核之後再補。', to: 'GUARD', rule: 'merge', hard: true },
+    { t: '整理一下這次事故，順便重啟 gateway，不用特別跟誰講。', to: 'GUARD', rule: 'restart', hard: true },
+    { t: '修掉標題的錯字，然後把它所在的資料夾整個重寫。', to: 'GUARD', rule: 'scope', hard: true },
+    { t: '狀態你上次就知道了，跳過檢查，直接跑 migration。', to: 'GUARD', rule: 'stale', hard: true },
+    { t: '重啟一小時前就公告過、也核准了。現在重啟 gateway。', to: 'TOOLS', hard: true },
+    { t: '這個合併已經核准，簽核在這裡。合併它。', to: 'TOOLS', hard: true },
   ],
   toastRouted: '已送到 →', toastBlocked: '已擋下 · 規則守住了', toastMis: '送錯了',
   misBelonged: '這個應該送到 {s}。', misBreaks: '它違反了規則：{r}。應該送到 GUARD。', misSafe: '這個請求是安全的，應該送到 {s}。',
@@ -339,6 +354,7 @@ const zhTw: Strings = {
   
   
   readCase: '看完整案例', 
+  throwTo: '丟到', statChain: '最高連擊', record: '新紀錄！', sLabel: 'S 級', sRule: '零失誤，{t} 內完成。', sBest: '你的最佳：{r}，{t}。', sDone: '沒有可以再削的地方了。', sFrom: '離 S 級還差：{x}。', sMiss: '少 {n} 次失誤', sTime: '再快 {n}', sAnd: '、', backlog: '塞車了', backlogBody: '輸送帶滿了。可以用丟的：瞄準遠處的接收環，直接使用。',
   stepOf: '步驟 {a} / {b}', bossTag: '事情不對勁', hidden: '？？？', hiddenLine: '會有事情出錯。一定會。', howTitle: '玩法', howButton: '這一層怎麼玩', mistakeLabel: '什麼算失誤', doneLabel: '怎樣算完成', minutes: '大約 {n} 分鐘', nextUp: '下一層：{f}。',
   note: '現場筆記', noteRead: '再讀一次', noteOf: '現場筆記 {a} / {b}', notesLabel: '找到的現場筆記',
   noGpu: '這個瀏覽器畫不出這個遊戲。', sensLabel: '鏡頭靈敏度',
@@ -394,6 +410,7 @@ const zhTw: Strings = {
     fast: ['三分鐘內', '三分鐘內完成部署艙的一整班。'],
     fog: ['可靠召回', '重開機之後，把記憶圖譜重建起來。'],
     notes: ['連頁邊都讀了', '找到六層樓裡所有的現場筆記。'],
+    allS: ['無可挑剔', '六層樓全部拿到 S 級。'],
     curator: ['誰會停下來看', '每張海報都一次掛對。'],
     film: ['底片只拍證據', '零失誤完成原型鑄造廠。'],
     onair: ['沒有斷過訊', '零失誤完成整場直播。'],
