@@ -52,6 +52,7 @@ export const zhTw: HomeCopy = {
     midText: '部署成',
     highlight2: '現場可用、可交付',
     trailing: '的 Production。',
+    play: '用玩的逛這個網站',
   },
   stack: [
     '第一線需求釐清',

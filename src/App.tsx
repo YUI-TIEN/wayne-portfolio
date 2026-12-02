@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, Link, useNavigate, useLocation, useParams } from 'react-router-dom'
-import { ArrowRight, ArrowUpRight } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Gamepad2 } from 'lucide-react'
 import { gsap } from './components/scrollReveal'
 import { skipsScrollAnimation } from './components/motionGuards'
 import { PageLoader } from './components/PageLoader'
@@ -256,6 +256,14 @@ function Home() {
                 >
                   <ScrambleText text={t.work.eyebrow} />
                 </button>
+                {/* A separate page with its own build, so a plain link, not a router one. */}
+                <a
+                  href={`/play/?lang=${lang === 'zh-tw' ? 'zh-tw' : 'en'}`}
+                  onClick={() => { try { localStorage.removeItem('site-mode') } catch { /* storage unavailable */ } }}
+                  className="inline-flex h-12 items-center gap-2 rounded-full px-6 text-[15px] font-medium text-accent ring-1 ring-inset ring-accent/40 hover:bg-accent/10 active:scale-[0.98] transition"
+                >
+                  <ScrambleText text={t.hero.play} /> <Gamepad2 size={16} />
+                </a>
               </div>
             </Reveal>
           </div>

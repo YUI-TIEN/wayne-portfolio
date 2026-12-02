@@ -62,6 +62,26 @@
         }
       })();
     </script>
+    <script>
+      // The front door, "/" only: visitors get the game (/play/) unless it would
+      // serve them worse than the text site. Every other URL is untouched, and
+      // both pages name /en/ as canonical, so nothing changes for search.
+      // Runs in <head> so the text page never flashes first.
+      (function () {
+        if (window.location.pathname !== '/') return
+        try {
+          // Chose the text version before (set by the game's reader links).
+          if (localStorage.getItem('site-mode') === 'text') return
+          var lang = (localStorage.getItem('preferred-lang') || navigator.language || 'en').toLowerCase()
+          // The game speaks English and Traditional Chinese.
+          if (/^(ja|ko)/.test(lang)) return
+          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+          if (navigator.connection && navigator.connection.saveData) return
+          if (!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })) return
+          window.location.replace('/play/' + window.location.search)
+        } catch (e) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -52,6 +52,7 @@ export const ko: HomeCopy = {
     midText: '을',
     highlight2: '현장에서 쓰고 전달할 수 있는',
     trailing: 'Production으로 배포합니다.',
+    play: '게임으로 보기 (영어)',
   },
   stack: [
     '현장 요구사항 정리',
