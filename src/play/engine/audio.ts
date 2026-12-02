@@ -38,6 +38,7 @@ export class Sfx {
   ok() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.1, 'square', 0.045, 0, i * 0.07)) }
   block() { this.tone(196, 0.12, 'square', 0.06); this.tone(147, 0.25, 'square', 0.06, 0, 0.1) }
   bad() { this.tone(140, 0.35, 'sawtooth', 0.07, -80) }
+  shutter() { this.tone(2400, 0.02, 'square', 0.04); this.tone(1100, 0.05, 'square', 0.04, -400, 0.05) }
   step() { this.tone(70 + Math.random() * 20, 0.035, 'triangle', 0.04) }
   ach() { [880, 1174, 1568].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.05, 0, i * 0.08)) }
   radio() { this.tone(1400, 0.03, 'square', 0.025); this.tone(900, 0.04, 'square', 0.02, 0, 0.04) }

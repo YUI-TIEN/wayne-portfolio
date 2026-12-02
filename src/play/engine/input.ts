@@ -4,6 +4,8 @@
 export interface InputHooks {
   use: () => void
   menu: () => void
+  /** Any key pressed while playing (floors use digits as shortcuts). */
+  key: (code: string) => void
   /** Pointer lock was released by the browser (Esc) while playing. */
   unlocked: () => void
 }
@@ -95,7 +97,8 @@ export class Input {
     addEventListener('keydown', (e) => {
       this.keys[e.code] = true
       if (!this.active) return
-      if (e.code === 'KeyE') this.hooks.use()
+      if (e.code === 'KeyE' && !e.repeat) this.hooks.use()
+      if (!e.repeat) this.hooks.key(e.code)
       if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) this.jumpQueued = true }
       if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) { e.preventDefault(); this.crouchToggle = !this.crouchToggle }
       // With pointer lock the browser eats Esc and fires pointerlockchange instead.

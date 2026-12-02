@@ -1,12 +1,15 @@
 import * as THREE from 'three'
 import { lambert, marker, Sparks, type Bounds } from '../engine/kit'
 import type { Floor, Game } from '../game'
-import { h, button } from '../ui'
-import { fill, type Request, type RuleId, type StationKey } from '../i18n'
+import { fill, type Request, type StationKey } from '../i18n'
+import { Mission } from './mission'
+import { exitLift, shuffle } from './common'
 
 // L4 · Deploy Bay — OpenClaw. Requests arrive from Discord on the intake
 // belt; the player carries each one to MEMORY, MODEL or TOOLS, and stops
 // rule-breakers at GUARD. GUARD enforces OpenClaw's five real rules.
+// Boss: context loss. The bay reboots, every sign goes blank, and the player
+// rebuilds recall from fragments that say what they are linked to.
 
 const SHIFT = 10
 const LAYOUT: Record<StationKey, { x: number; z: number }> = {
@@ -18,12 +21,10 @@ const SUBTITLE: Record<StationKey, string> = {
 
 interface Packet { mesh: THREE.Mesh; mat: THREE.MeshLambertMaterial; hit: THREE.Mesh; req: Request; phase: number }
 interface Station {
-  key: StationKey; recv: THREE.Mesh; ringMat: THREE.MeshLambertMaterial; light: THREE.SpotLight
+  key: StationKey; sign: THREE.Mesh; known: boolean; recv: THREE.Mesh; ringMat: THREE.MeshLambertMaterial; light: THREE.SpotLight
   pathMat: THREE.MeshBasicMaterial; face: number; anim: number; path: number; marker: THREE.Mesh; recvPos: THREE.Vector3
   discs?: THREE.Mesh[]; core?: THREE.Mesh; orbit?: THREE.Mesh; arm?: THREE.Group; elbow?: THREE.Group; bar?: THREE.Mesh; cage?: THREE.LineSegments
 }
-
-type Phase = 'brief' | 'shift' | 'done'
 
 export function createDeployBay(g: Game): Floor {
   const { kit, t } = g
@@ -75,7 +76,7 @@ export function createDeployBay(g: Game): Floor {
 
   // --- Lighting: low ambient, shadow-casting work lights. Light pools on a dark floor read best in 1-bit. ---
   kit.scene.add(new THREE.HemisphereLight(0xffffff, 0x181818, 0.26))
-  const lamp = new THREE.PointLight(0xffffff, 2.2, 6, 1.4); g.camera.add(lamp)
+  g.lamp.intensity = 2.2
   for (const z of [-7, 0.5]) {
     kit.spot({ x: 0, y: 6.75, z }, { x: 0, y: 0, z }, 34, 0.62)
     kit.box(1.4, 0.1, 1.4, 0, 6.82, z, m.bright)
@@ -135,27 +136,31 @@ export function createDeployBay(g: Game): Floor {
   hazard.rotation.x = -Math.PI / 2; hazard.position.set(0, 0.012, -7.6); hazard.receiveShadow = true; kit.scene.add(hazard)
   const dust = kit.dust({ x0: -6, x1: 6, y0: 0.5, y1: 6, z0: -10, z1: 6 }, 100)
 
-  // Lift back to the lobby (behind the spawn point)
-  kit.box(3.4, 0.35, 0.4, 0, 3.6, 11.2, m.metal)
-  kit.box(1.5, 3.4, 0.1, -0.78, 1.7, 11.35, lambert(0xbdbdbd))
-  kit.box(1.5, 3.4, 0.1, 0.78, 1.7, 11.35, lambert(0xa8a8a8))
-  const ls = kit.sign('LOBBY', 'take the lift up', 2.4); ls.position.set(0, 4.5, 11.25); ls.rotation.y = Math.PI
-  kit.hitbox(3.2, 3.6, 1.2, {
-    label: () => `[${g.verb}] ${t.backToLobby}`,
-    use: () => { g.sfx.lift(); void g.goto('lobby') },
-  }).position.set(0, 1.8, 10.9)
+  exitLift(g, 0, 11.3, Math.PI)
 
   // --- State ---
-  let phase: Phase = 'brief'
   let queue: Request[] = []
   let belt: Packet[] = []
   let held: Packet | null = null
-  let issued = 0, processed = 0, routedOk = 0, miss = 0, blocked = 0, guardTotal = 0
+  let issued = 0, processed = 0, routedOk = 0, blocked = 0, guardTotal = 0
   let results: boolean[] = []
-  let rulesHit = new Set<RuleId>()
-  let elapsed = 0, spawnIn = 0.4
+  let spawnIn = 0.4
+  /** Boss: null until the reboot, then how much of the fog is left (4 → 0). */
+  let fog: number | null = null
+  let fogShown = 0
   const visited = new Set<StationKey>()
   const flights: { pk: Packet; from: THREE.Vector3; to: THREE.Vector3; t: number; correct: boolean }[] = []
+  const mission = new Mission(g, 'l4', t.bay, {
+    begin: startShift,
+    clear: () => { clearPackets(); fog = null; for (const st of Object.values(stations)) { st.known = true; st.sign.visible = true } },
+    achs: ['first', 'guard', 'gate', 'walk', 'clean', 'fast', 'fog'],
+    stats: () => [[`${routedOk}/${SHIFT}`, t.statRouted], [`${blocked}/${guardTotal}`, t.statRules]],
+    cleared: () => {
+      g.unlock('fog')
+      if (mission.miss === 0) g.unlock('clean')
+      if (mission.elapsed < 180) g.unlock('fast')
+    },
+  })
 
   // --- Stations ---
   const stations = {} as Record<StationKey, Station>
@@ -171,16 +176,16 @@ export function createDeployBay(g: Game): Floor {
     const recv = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 8, 28), ringMat)
     recv.rotation.x = Math.PI / 2; recv.position.set(rx, 1.4, 0); grp.add(recv)
     kit.hitbox(1.6, 2.4, 1.8, {
-      label: () => held ? `[${g.verb}] ${t.routeTo} ${key}` : key,
-      peek: () => held ? '' : t.stations[key].desc,
-      use: () => { if (held) route(key); else g.ui.toast(key, t.stations[key].desc) },
+      label: () => { const n = stations[key].known ? key : t.fog.unknown; return held ? `[${g.verb}] ${t.routeTo} ${n}` : n },
+      peek: () => held || !stations[key].known ? '' : t.stations[key].desc,
+      use: () => { if (held) route(key); else if (stations[key].known) g.ui.toast(key, t.stations[key].desc) },
     }, grp).position.set(rx, 1.3, 0)
     const light = kit.spot({ x: s.x, y: 6.6, z: s.z }, { x: s.x + rx * 0.4, y: 0, z: s.z }, 26, 0.52)
     kit.cable(new THREE.Vector3(-face * 3.5, 5.85, s.z), new THREE.Vector3(s.x - face * 0.55, 4.1, s.z), 0.7)
     kit.cable(new THREE.Vector3(-face * 3.5, 5.85, s.z + 0.5), new THREE.Vector3(s.x + rx, 2.4, s.z + 0.3), 1.1, 0.025)
     const sg = kit.sign(key, SUBTITLE[key], 3.2, grp); sg.position.set(-face * 0.4, 4.6, 0); sg.rotation.y = face * Math.PI / 2
     const recvPos = new THREE.Vector3(s.x + rx, 1.4, s.z)
-    const st: Station = { key, recv, ringMat, light, face, anim: 0, path: 0, marker: marker(kit.scene), recvPos, pathMat: new THREE.MeshBasicMaterial({ color: 0x2a2a2a }) }
+    const st: Station = { key, recv, ringMat, light, face, anim: 0, path: 0, marker: marker(kit.scene), recvPos, sign: sg, known: true, pathMat: new THREE.MeshBasicMaterial({ color: 0x2a2a2a }) }
     const sx = -face * 0.55
     if (key === 'MEMORY') {
       st.discs = []
@@ -222,17 +227,18 @@ export function createDeployBay(g: Game): Floor {
 
   // --- Packets ---
   const packetGeo = new THREE.OctahedronGeometry(0.28, 0)
+  const fragGeo = new THREE.TetrahedronGeometry(0.34, 0)
   const hitGeo = new THREE.SphereGeometry(0.55, 8, 6)
-  function spawn() {
-    const req = queue[issued++ % queue.length]
+  const quote = (r: Request) => fog === null ? '“' + r.t + '”' : r.t
+  function spawn(req: Request) {
     const mat = lambert(0xffffff, { emissive: 0x333333, flatShading: true })
-    const mesh = new THREE.Mesh(packetGeo, mat)
+    const mesh = new THREE.Mesh(fog === null ? packetGeo : fragGeo, mat)
     mesh.position.set(0, 2.5, -11.4)
     const pk: Packet = { mesh, mat, req, phase: Math.random() * 6, hit: new THREE.Mesh(hitGeo, m.bright) }
     pk.hit.visible = false
     pk.hit.userData.target = {
-      label: () => held ? t.handsFull : `[${g.verb}] ${t.pickUp}`,
-      peek: () => '“' + req.t + '”',
+      label: () => held ? t.handsFull : `[${g.verb}] ${fog === null ? t.pickUp : t.fog.head}`,
+      peek: () => quote(req),
       use: () => pick(pk),
     }
     mesh.add(pk.hit); kit.interact.push(pk.hit)
@@ -246,51 +252,55 @@ export function createDeployBay(g: Game): Floor {
   }
 
   function pick(pk: Packet) {
-    if (phase !== 'shift') return
+    if (!mission.running) return
     if (held) { g.ui.toast(t.handsFull, t.handsFullBody, 'bad'); return }
     belt.splice(belt.indexOf(pk), 1); kit.removeInteract(pk.hit)
     g.camera.attach(pk.mesh)
     pk.mesh.position.set(0.38, -0.32, -1.05); pk.mesh.scale.setScalar(0.42)
     pk.mat.emissive.setScalar(0.47)
-    held = pk; g.ui.hand(pk.req.t); g.sfx.pick()
+    held = pk; g.sfx.pick()
+    if (fog === null) g.ui.hand(quote(pk.req)); else g.ui.hand(quote(pk.req), t.fog.head, t.fog.hint)
   }
 
   function route(key: StationKey) {
     const pk = held
-    if (!pk) return
+    if (!pk || !mission.running) return
     held = null; g.ui.hand(null)
     const st = stations[key]
     kit.scene.attach(pk.mesh)
     const correct = pk.req.to === key
-    processed++; results.push(correct)
     flights.push({ pk, from: pk.mesh.position.clone(), to: st.recvPos.clone(), t: 0, correct })
+    if (correct) { st.anim = 1; st.path = 1 }
+
+    if (fog !== null) {
+      if (correct) {
+        fog--
+        st.known = true; st.sign.visible = true
+        mission.good(key, t.fog.ok)
+      } else {
+        // A wrong fragment is not lost: it comes back on the belt.
+        mission.bad(t.toastMis, t.fog.wrong, t.fog.nudge)
+        queue.push(pk.req)
+      }
+      return
+    }
+
+    processed++; results.push(correct)
     if (correct) {
       routedOk++
-      st.anim = 1; st.path = 1
-      g.fx.flash = g.reduceMotion ? 0 : 0.09
       if (key === 'GUARD' && pk.req.rule) {
-        blocked++; rulesHit.add(pk.req.rule)
-        g.ui.toast(t.toastBlocked, t.rules[pk.req.rule] + '.')
-        g.sfx.block(); g.unlock('guard'); g.radioOnce('bayGuard', [t.radio.firstGuard])
+        blocked++
+        mission.good(t.toastBlocked, t.rules[pk.req.rule] + '.')
+        g.unlock('guard'); g.radioOnce('bayGuard', [t.radio.firstGuard])
         if (blocked === guardTotal) g.unlock('gate')
-      } else {
-        g.ui.toast(`${t.toastRouted} ${key}`, t.stations[key].ok); g.sfx.ok()
-      }
+      } else mission.good(`${t.toastRouted} ${key}`, t.stations[key].ok)
       if (routedOk === 1) { g.unlock('first'); g.radioOnce('bayOk', [t.radio.firstOk]) }
     } else {
-      miss++
-      g.player.shake = 0.4; g.fx.noise = 0.75
       const right = pk.req.to
-      const why = right === 'GUARD' && pk.req.rule ? fill(t.misBreaks, { r: t.rules[pk.req.rule] })
-        : key === 'GUARD' ? fill(t.misSafe, { s: right }) : fill(t.misBelonged, { s: right })
-      g.ui.toast(t.toastMis, why, 'bad'); g.sfx.bad(); g.radioOnce('bayMiss', [t.radio.firstMiss])
+      mission.bad(t.toastMis, right === 'GUARD' && pk.req.rule ? fill(t.misBreaks, { r: t.rules[pk.req.rule] })
+        : key === 'GUARD' ? fill(t.misSafe, { s: right }) : fill(t.misBelonged, { s: right }))
+      g.radioOnce('bayMiss', [t.radio.firstMiss])
     }
-    stats()
-  }
-
-  function stats() {
-    g.ui.stats([[t.routed, `${routedOk}/${SHIFT}`], [t.misroutes, String(miss)], ['', fmt(elapsed)]])
-    g.ui.steps(results, SHIFT)
   }
 
   function buildQueue() {
@@ -303,106 +313,60 @@ export function createDeployBay(g: Game): Floor {
   function startShift() {
     clearPackets()
     queue = buildQueue()
-    issued = 0; processed = 0; routedOk = 0; miss = 0; blocked = 0; results = []; rulesHit = new Set(); elapsed = 0; spawnIn = 0.4
+    issued = 0; processed = 0; routedOk = 0; blocked = 0; results = []; spawnIn = 0.4; fog = null
     guardTotal = queue.filter((r) => r.to === 'GUARD').length
-    phase = 'shift'
-    g.ui.skipButton(true)
-    g.player.place(0, 8.5, 0)
-    stats()
-    g.radioOnce('bayStart', t.radio.bayStart)
   }
 
-  function finish(skipped: boolean) {
-    phase = 'done'
-    g.ui.skipButton(false)
-    clearPackets()
-    if (!skipped) {
-      if (miss === 0) g.unlock('clean')
-      if (elapsed < 120) g.unlock('fast')
-      if (!g.save.cleared.includes('l4')) g.save.cleared.push('l4')
-      for (const r of Object.keys(t.rules) as RuleId[]) if (!g.save.rules.includes(r)) g.save.rules.push(r)
-      if (!g.save.bestBay || elapsed < g.save.bestBay) g.save.bestBay = Math.floor(elapsed)
-      g.persist()
-      g.ui.rail('l4', g.save.cleared)
-      g.ui.say([t.radio.bayEnd])
-    }
-    setTimeout(() => report(skipped), skipped ? 0 : 900)
+  /** The reboot: signs blank, fog in, four fragments on the belt. */
+  function reboot() {
+    fog = 4
+    queue = shuffle((Object.keys(LAYOUT) as StationKey[]).map((to) => ({ t: t.fog.frags[to], to })))
+    issued = 0; spawnIn = 1.5
+    for (const st of Object.values(stations)) { st.known = false; st.sign.visible = false }
+    g.fx.noise = 1; g.player.shake = 0.7
+    g.sfx.bad()
+    g.ui.toast(t.fog.toast[0], t.fog.toast[1], 'bad')
+    g.ui.say(t.fog.radio)
   }
 
-  function report(skipped: boolean) {
-    const head = skipped ? t.reportSkipped : miss === 0 ? t.reportClean : routedOk >= 7 ? t.reportGood : t.reportRough
-    g.showSheet((root) => {
-      const stat = (v: string, k: string) => h('div', {}, h('b', {}, v), h('span', {}, k))
-      root.append(
-        h('span', { class: 'label' }, t.reportLabel),
-        h('div', { class: 'stamp', 'aria-hidden': 'true' }, skipped ? t.stampFiled : t.stampCleared),
-        h('h2', {}, head),
-        ...(skipped ? [] : [h('div', { class: 'stats' },
-          stat(`${routedOk}/${SHIFT}`, t.statRouted), stat(String(miss), t.statMiss),
-          stat(`${blocked}/${guardTotal}`, t.statRules), stat(fmt(elapsed).replace(/^0/, ''), t.statTime))]),
-        h('div', { class: 'chips' }, ...(['first', 'guard', 'gate', 'walk', 'clean', 'fast'] as const).map((id) =>
-          h('span', g.save.achs.includes(id) ? { title: t.achs[id][1] } : { class: 'locked', title: t.achs[id][1] }, (g.save.achs.includes(id) ? '★ ' : '☆ ') + t.achs[id][0]))),
-        h('div', { class: 'file' },
-          h('span', { class: 'label' }, t.mapLabel),
-          h('div', { class: 'map' }, ...t.map.map((r) => h('div', {},
-            h('span', {}, h('b', {}, t.mapGame), r.game), h('span', { class: 'arrow' }, '→'), h('span', {}, h('b', {}, t.mapReal), r.real))))),
-        h('div', { class: 'file' },
-          h('span', { class: 'label' }, t.fileLabel),
-          h('h2', {}, t.fileTitle),
-          h('p', {}, t.fileBody),
-          h('h3', {}, t.fileRulesLabel),
-          h('ul', { class: 'list' }, ...(Object.keys(t.rules) as RuleId[]).map((r) =>
-            h('li', {}, t.rules[r] + (rulesHit.has(r) ? ` · ${t.enforced}` : ''))))),
-        h('div', { class: 'actions' },
-          button(t.again, () => { g.resume(); startShift() }, 'primary'),
-          h('a', { href: t.caseHref }, t.readCase),
-          button(t.backToLobby, () => { g.ui.sheet(null); void g.goto('lobby') }),
-        ),
-      )
-    })
-  }
-
-  function briefing() {
-    g.showSheet((root) => root.append(
-      h('span', { class: 'label' }, t.briefLabel),
-      h('h2', {}, t.bayTitle),
-      h('dl', { class: 'brief' }, ...t.briefRows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
-      h('h3', {}, t.briefJobLabel),
-      h('p', {}, t.briefJob),
-      h('div', { class: 'actions' },
-        button(t.briefStart, () => { g.resume(); startShift() }, 'primary'),
-        button(t.briefSkip, () => finish(true)),
-      ),
-    ), () => { g.resume(); startShift() })
-  }
-
+  const fogColor = kit.scene.fog as THREE.Fog
   return {
     id: 'l4',
-    title: t.bayTitle,
+    title: t.floors.l4,
     music: 'bay',
     bounds,
     spawn: [0, 8.5, 0],
-    enter: briefing,
-    skip: () => { if (phase === 'shift') finish(true) },
-    skippable: () => phase === 'shift',
+    enter: () => mission.briefing(),
+    skip: () => mission.finish(true),
+    skippable: () => mission.running,
     objective() {
-      if (phase !== 'shift') return t.bayObjDone
+      if (!mission.running) return t.doneObj
+      if (fog !== null) return held ? t.fog.obj : t.fog.wait
       if (held) return t.objRoute
       return belt.length ? t.objPick : t.objWait
     },
     update(dt, time, active) {
-      if (phase === 'shift' && active) {
-        elapsed += dt
-        g.ui.stats([[t.routed, `${routedOk}/${SHIFT}`], [t.misroutes, String(miss)], ['', fmt(elapsed)]])
+      if (mission.tick(dt, active)) {
+        if (fog === null) mission.hud([[t.routed, `${routedOk}/${SHIFT}`]], Array.from({ length: SHIFT }, (_, i) => results[i]))
+        else mission.hud([[t.fog.head, `${4 - fog}/4`]])
         for (const key of Object.keys(LAYOUT) as StationKey[]) {
           const s = LAYOUT[key]
           if (Math.hypot(g.player.pos.x - s.x, g.player.pos.z - s.z) < 4.2) visited.add(key)
         }
         if (visited.size === 4) g.unlock('walk')
-        spawnIn -= dt
-        if (spawnIn <= 0 && issued < SHIFT && belt.length < 4) { spawn(); spawnIn = issued < 3 ? 1.2 : 5.5 }
-        if (processed >= SHIFT && flights.length === 0) finish(false)
+        spawnIn -= dt * g.pace
+        if (spawnIn <= 0 && issued < queue.length && belt.length < 4) {
+          spawn(queue[issued++])
+          spawnIn = fog !== null || issued < 3 ? 1.2 : 4.5
+        }
+        if (fog === null && processed >= SHIFT && flights.length === 0) reboot()
+        else if (fog === 0 && flights.length === 0) mission.finish()
       }
+
+      // Context loss is literal: the far end of the bay disappears.
+      fogShown += ((fog ?? 0) - fogShown) * Math.min(1, dt * 1.5)
+      fogColor.near = 9 - fogShown * 2
+      fogColor.far = 34 - fogShown * 5.6
 
       belt.forEach((pk, i) => {
         const p = pk.mesh.position
@@ -430,18 +394,18 @@ export function createDeployBay(g: Game): Floor {
 
       const mb = g.reduceMotion ? 0 : Math.sin(time * 4) * 0.08
       const front = belt[0]
-      beltMarker.visible = phase === 'shift' && !held && !!front
+      beltMarker.visible = mission.running && !held && !!front
       if (front) beltMarker.position.set(front.mesh.position.x, front.mesh.position.y + 0.75 + mb, front.mesh.position.z)
       beltMarker.rotation.y += dt * 2
 
       for (const st of Object.values(stations)) {
         st.anim = Math.max(0, st.anim - dt * 1.4)
         st.path = Math.max(0, st.path - dt * 0.8)
-        st.light.intensity = 26 + st.anim * 45
+        st.light.intensity = (st.known ? 26 : 9) + st.anim * 45
         st.ringMat.emissive.setScalar(st.anim * 0.9)
         st.pathMat.color.setScalar(0.16 + st.path * 0.84)
         st.recv.rotation.z += dt * (0.6 + st.anim * 8)
-        st.marker.visible = phase === 'shift' && !!held
+        st.marker.visible = mission.running && !!held && !(fog !== null && st.known)
         st.marker.position.set(st.recvPos.x, st.recvPos.y + 0.9 + mb, st.recvPos.z)
         st.marker.rotation.y += dt * 2
         st.discs?.forEach((d, i) => { d.rotation.y += dt * (i % 2 ? 0.3 : -0.25) * (1 + st.anim * 10) })
@@ -474,15 +438,4 @@ export function createDeployBay(g: Game): Floor {
       sparks.update(dt)
     },
   }
-}
-
-const fmt = (s: number) => {
-  const n = Math.floor(s)
-  return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
-}
-
-function shuffle<T>(a: T[]) {
-  const b = a.slice()
-  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] }
-  return b
 }
