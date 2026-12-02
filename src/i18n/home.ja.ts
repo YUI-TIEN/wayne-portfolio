@@ -52,6 +52,7 @@ export const ja: HomeCopy = {
     midText: 'を',
     highlight2: '現場で使えて納品できる',
     trailing: 'Productionへ展開します。',
+    play: 'ゲームで見る（英語）',
   },
   stack: [
     '現場の要件整理',

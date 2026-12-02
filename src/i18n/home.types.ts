@@ -16,6 +16,7 @@ export interface HomeCopy {
     midText: string
     highlight2: string
     trailing: string
+    play: string
   }
   stack: string[]
   about: {

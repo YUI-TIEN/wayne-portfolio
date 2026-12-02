@@ -52,6 +52,7 @@ export const en: HomeCopy = {
     midText: 'into',
     highlight2: 'usable, deliverable',
     trailing: 'production systems.',
+    play: 'Play the site',
   },
   stack: [
     'frontline discovery',
