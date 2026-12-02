@@ -1,8 +1,9 @@
 import type { Game } from '../game'
 import { h, button } from '../ui'
 import { fill, type AchId, type FloorId } from '../i18n'
-import { CONTRACTS, nextFloor } from './contracts'
+import { CONTRACTS, MAIN_FLOORS, nextFloor } from './contracts'
 import { GUIDE, type Guide } from './guide'
+import type { Rank } from '../engine/save'
 
 // Every floor runs the same loop so players only learn it once:
 // briefing → one core mechanic → (one boss) → a report that says which real
@@ -48,6 +49,8 @@ export class Mission {
   elapsed = 0
   miss = 0
   private streak = 0
+  private chain = 0
+  private bestChain = 0
   private at = -1
   private furthest = -1
   /** Seconds without progress; a stuck player gets the step's hint, others never hear it. */
@@ -92,14 +95,17 @@ export class Mission {
 
   good(head: string, body: string) {
     this.streak = 0; this.idle = 0
+    this.bestChain = Math.max(this.bestChain, ++this.chain)
+    this.g.ui.chain(this.chain)
     this.g.fx.flash = this.g.reduceMotion ? 0 : 0.08
     this.g.ui.toast(head, body)
-    this.g.sfx.ok()
+    this.g.sfx.ok(this.chain)
   }
 
   /** A wrong move always says why. Two in a row also gets a hint on the radio. */
   bad(head: string, why: string, hint?: string) {
-    this.miss++; this.streak++; this.idle = 0
+    this.miss++; this.streak++; this.idle = 0; this.chain = 0
+    this.g.ui.chain(0)
     this.g.player.shake = 0.35
     this.g.fx.noise = 0.6
     this.g.ui.toast(head, why, 'bad')
@@ -130,7 +136,8 @@ export class Mission {
     return [
       h('h3', {}, t.howTitle),
       h('ol', { class: 'steps' }, ...known.map((s, i) => h('li', current && i === this.at ? { class: 'now' } : {}, h('b', {}, s.name), h('span', {}, s.how)))),
-      h('dl', { class: 'terms' }, h('dt', {}, t.mistakeLabel), h('dd', {}, gd.mistake), h('dt', {}, t.doneLabel), h('dd', {}, gd.done)),
+      h('dl', { class: 'terms' }, h('dt', {}, t.mistakeLabel), h('dd', {}, gd.mistake), h('dt', {}, t.doneLabel), h('dd', {}, gd.done),
+        h('dt', {}, t.sLabel), h('dd', {}, fill(t.sRule, { t: clock(gd.par) }) + (g.save.best[this.id] ? ` ${fill(t.sBest, { r: g.save.best[this.id]?.rank ?? '', t: clock(g.save.best[this.id]?.time ?? 0) })}` : ''))),
     ]
   }
 
@@ -145,7 +152,7 @@ export class Mission {
 
   private begin() {
     this.phase = 'run'
-    this.elapsed = 0; this.miss = 0; this.streak = 0; this.idle = 0; this.at = -1; this.furthest = -1
+    this.elapsed = 0; this.miss = 0; this.streak = 0; this.idle = 0; this.at = -1; this.furthest = -1; this.chain = 0; this.bestChain = 0
     this.g.ui.skipButton(true)
     this.hooks.begin()
     this.g.radioOnce(this.id + 'Start', this.c.start)
@@ -157,7 +164,7 @@ export class Mission {
     const floor = g.floor
     this.phase = 'done'
     g.ui.skipButton(false)
-    g.ui.step(); g.ui.hideStepCard()
+    g.ui.step(); g.ui.hideStepCard(); g.ui.chain(0)
     this.hooks.clear?.()
     if (!skipped) {
       g.clearFloor(this.id)
@@ -168,19 +175,38 @@ export class Mission {
     setTimeout(() => { if (g.floor === floor && g.mode !== 'transition') this.report(skipped) }, skipped ? 0 : 1300)
   }
 
+  /** S is a clean run inside par; A forgives one or the other. */
+  private rank(): Rank {
+    const quick = this.elapsed <= this.guide.par
+    return this.miss === 0 ? (quick ? 'S' : 'A') : this.miss === 1 && quick ? 'A' : this.miss <= 3 ? 'B' : 'C'
+  }
+
+  /** Keep the better run. Returns whether this one is it. */
+  private record(rank: Rank) {
+    const { g, id } = this, old = g.save.best[id]
+    const better = !old || rank < old.rank && old.rank !== 'S' || rank === 'S' && old.rank !== 'S' || rank === old.rank && this.elapsed < old.time
+    if (better) { g.save.best[id] = { rank, time: Math.round(this.elapsed) }; g.persist() }
+    if (MAIN_FLOORS.every((f) => g.save.best[f]?.rank === 'S')) g.unlock('allS')
+    return better && !!old
+  }
+
   private report(skipped: boolean) {
     const { g, c } = this, t = g.t
+    const rank = this.rank(), record = !skipped && this.record(rank)
+    const over = Math.ceil(this.elapsed - this.guide.par)
+    const toS = [this.miss ? fill(t.sMiss, { n: String(this.miss) }) : '', over > 0 ? fill(t.sTime, { n: clock(over) }) : ''].filter(Boolean).join(t.sAnd)
     const next = nextFloor(g.save.cleared)
     g.showSheet((root) => {
       const stat = (v: string, k: string) => h('div', {}, h('b', {}, v), h('span', {}, k))
-      const cells: [string, string][] = [...(this.hooks.stats?.() ?? []), [String(this.miss), t.mistakes], [clock(this.elapsed), t.statTime]]
+      const cells: [string, string][] = [...(this.hooks.stats?.() ?? []), [String(this.miss), t.mistakes], ['×' + this.bestChain, t.statChain], [clock(this.elapsed), t.statTime]]
       const onward = next && next !== this.id
         ? button(fill(t.nextFloor, { f: t.floors[next].split(' · ')[1] }), () => g.leaveTo(next), 'primary')
         : null
       root.append(
         h('span', { class: 'label' }, t.reportLabel),
         h('h2', { class: 'stamped' }, skipped ? t.filedHead : this.miss === 0 ? t.doneClean : t.doneOk),
-        ...(skipped ? [] : [h('p', { class: 'why' }, this.guide.result[this.miss === 0 ? 0 : this.miss <= 3 ? 1 : 2])]),
+        ...(skipped ? [] : [h('p', { class: 'why' }, this.guide.result[this.miss === 0 ? 0 : this.miss <= 3 ? 1 : 2]),
+          h('div', { class: 'rank' }, h('b', {}, rank), h('span', {}, (record ? t.record + ' ' : '') + (rank === 'S' ? t.sDone : fill(t.sFrom, { x: toS }))))]),
         ...(skipped ? [] : [h('div', { class: 'stats', style: `--n:${cells.length}` }, ...cells.map(([v, k]) => stat(v, k)))]),
         g.achChips(this.hooks.achs),
         h('div', { class: 'file' },
@@ -202,7 +228,7 @@ export class Mission {
           button(t.backToLobby, () => g.leaveTo('lobby')),
         ),
       )
-      g.ui.stampPage(root, skipped ? t.stampFiled : t.stampCleared, () => g.sfx.stamp(), g.reduceMotion)
+      g.ui.stampPage(root, skipped ? t.stampFiled : `${t.stampCleared} ${rank}`, () => g.sfx.stamp(), g.reduceMotion)
     })
   }
 }

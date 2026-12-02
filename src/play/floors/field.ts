@@ -342,7 +342,10 @@ export function createField(g: Game): Floor {
     const s = kit.sign(bin.name, bin.sub, 2.6); s.position.set(-12.2, 2.9, z); s.rotation.y = Math.PI / 2
     kit.hitbox(1.6, 2.8, 2.2, {
       label: () => carry.held ? `[${g.verb}] ${bin.name}` : bin.name, peek: () => '',
-      use: () => {
+      use: () => sort(),
+    }).position.set(x, 1.4, z)
+    kit.throws.push({ pos: new THREE.Vector3(x, 1.2, z), name: () => carry.held?.id.startsWith('tk') ? bin.name : null, use: () => sort() })
+    function sort() {
         if (!carry.held?.id.startsWith('tk')) return
         const tk = tickets[sorted]
         if (tk.to !== key) { mission.bad(c.wrongBin, tk.why, c.binNudge); return }
@@ -351,8 +354,7 @@ export function createField(g: Game): Floor {
         current = null; sorted++
         mission.good(bin.name, tk.why)
         if (sorted === tickets.length) { step = 'walk'; g.ui.toast(c.steady, c.steadyBody) }
-      },
-    }).position.set(x, 1.4, z)
+    }
   }
 
   // --- The real flow: four rings to walk through ---

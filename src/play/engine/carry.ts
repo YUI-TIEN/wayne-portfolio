@@ -15,7 +15,7 @@ export interface Item {
 
 interface Flight {
   obj: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3
-  q0: THREE.Quaternion; q1: THREE.Quaternion; s0: number; s1: number; t: number; done?: () => void
+  q0: THREE.Quaternion; q1: THREE.Quaternion; s0: number; s1: number; t: number; dur: number; arc: number; done?: () => void
 }
 
 interface CarryOpts { head: string; hint: string; scale?: number; pos?: THREE.Vector3 }
@@ -66,28 +66,39 @@ export class Carry {
     this.held = null
     this.g.ui.hand(null)
     this.g.kit.scene.attach(it.obj)
-    this.flights.push({
-      obj: it.obj, from: it.obj.position.clone(), to: to.clone(),
-      q0: it.obj.quaternion.clone(), q1: new THREE.Quaternion().setFromEuler(rot),
-      s0: it.obj.scale.x, s1: scale, t: 0, done,
-    })
+    this.fly(it.obj, to, rot, scale, done)
     return it
+  }
+
+  /** Bring back something already put down, so it can be picked up again. */
+  recall(it: Item) { this.fly(it.obj, it.home, it.homeRot, 1, () => this.offer(it)) }
+
+  private offer(it: Item) { if (!this.g.kit.interact.includes(it.hit)) this.g.kit.interact.push(it.hit) }
+
+  /** Longer throws hang in the air longer and higher. */
+  private fly(obj: THREE.Object3D, to: THREE.Vector3, rot: THREE.Euler, scale: number, done?: () => void) {
+    const d = obj.position.distanceTo(to)
+    this.flights.push({
+      obj, from: obj.position.clone(), to: to.clone(),
+      q0: obj.quaternion.clone(), q1: new THREE.Quaternion().setFromEuler(rot),
+      s0: obj.scale.x, s1: scale, t: 0, dur: 0.28 + d * 0.035, arc: 0.12 + d * 0.11, done,
+    })
   }
 
   /** Send the held item back where it came from, so it can be tried again. */
   giveBack() {
     const it = this.held
     if (!it) return
-    this.put(it.home, it.homeRot, 1, () => { if (!this.g.kit.interact.includes(it.hit)) this.g.kit.interact.push(it.hit) })
+    this.put(it.home, it.homeRot, 1, () => this.offer(it))
   }
 
   update(dt: number) {
     for (let i = this.flights.length - 1; i >= 0; i--) {
       const f = this.flights[i]
-      f.t = Math.min(1, f.t + dt / 0.35)
+      f.t = Math.min(1, f.t + dt / f.dur)
       const e = f.t * f.t * (3 - 2 * f.t)
       f.obj.position.lerpVectors(f.from, f.to, e)
-      f.obj.position.y += Math.sin(e * Math.PI) * 0.25
+      f.obj.position.y += Math.sin(e * Math.PI) * f.arc
       f.obj.quaternion.slerpQuaternions(f.q0, f.q1, e)
       f.obj.scale.setScalar(f.s0 + (f.s1 - f.s0) * e)
       if (f.t >= 1) { this.flights.splice(i, 1); f.done?.() }

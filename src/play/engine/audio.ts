@@ -42,10 +42,13 @@ export class Sfx {
   }
 
   pick() { this.tone(520, 0.06); this.tone(780, 0.08, 'square', 0.05, 0, 0.06) }
-  ok() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.1, 'square', 0.045, 0, i * 0.07)) }
+  /** Rises a semitone with every correct move in a row. */
+  ok(chain = 1) { const k = Math.pow(2, Math.min(chain - 1, 12) / 12); [523, 659, 784, 1046].forEach((f, i) => this.tone(f * k, 0.1, 'square', 0.045, 0, i * 0.07)) }
   block() { this.tone(196, 0.12, 'square', 0.06); this.tone(147, 0.25, 'square', 0.06, 0, 0.1) }
   bad() { this.tone(140, 0.35, 'sawtooth', 0.07, -80) }
   /** Rubber stamp: a dull body, a slap on top, the desk answering. */
+  toss() { this.tone(300, 0.16, 'triangle', 0.07, 420) }
+  alarm() { [0, 0.18, 0.36].forEach((d) => this.tone(880, 0.1, 'square', 0.05, -180, d)) }
   stamp() { this.tone(120, 0.22, 'sine', 0.3, -75); this.tone(230, 0.05, 'square', 0.08, -120); this.tone(62, 0.3, 'triangle', 0.16, -20, 0.03) }
   step2() { this.tone(330, 0.07, 'square', 0.04); this.tone(495, 0.12, 'square', 0.04, 0, 0.08) }
   shutter() { this.tone(2400, 0.02, 'square', 0.04); this.tone(1100, 0.05, 'square', 0.04, -400, 0.05) }
