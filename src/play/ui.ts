@@ -191,6 +191,25 @@ export class UI {
     $('handMeta').textContent = hint
   }
 
+  private orderKey = ''
+  /** Open orders across the top: their stops, and how long they will still wait. Null hides the strip. */
+  orders(list: { id: number; text: string; marks: { g: string; done: boolean }[]; left: number; here: boolean; busy: boolean }[] | null) {
+    const el = $('orders')
+    document.body.classList.toggle('orders', !!list)
+    if (!list) { el.replaceChildren(); this.orderKey = ''; return }
+    const key = list.map((o) => `${o.id}${o.here ? 'h' : ''}${o.busy ? 'b' : ''}${o.marks.filter((m) => m.done).length}`).join()
+    if (key !== this.orderKey) {
+      this.orderKey = key
+      el.replaceChildren(...list.map((o) => h('div', { class: `order${o.here ? ' here' : ''}${o.busy ? ' busy' : ''}` },
+        h('b', {}, ...o.marks.map((m) => h('i', m.done ? { class: 'done' } : {}, m.g))), h('span', {}, o.text), h('u', {}))))
+    }
+    list.forEach((o, i) => {
+      const u = el.children[i]?.lastElementChild as HTMLElement | null
+      if (u) u.style.transform = `scaleX(${Math.max(0, o.left).toFixed(3)})`
+      el.children[i]?.classList.toggle('late', o.left < 0.25)
+    })
+  }
+
   toast(head: string, body: string, kind: '' | 'bad' | 'ach' = '') {
     const box = $('toasts')
     const key = head + '\n' + body
