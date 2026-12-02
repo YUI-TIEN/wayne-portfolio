@@ -109,18 +109,30 @@ export class DitherRenderer {
     this.post.uniforms.lit.value.set(p.lit)
   }
 
-  setGrain(g: Grain) { this.grain = g; this.resize() }
+  setGrain(g: Grain) { this.grain = g; this.auto = 0; this.resize() }
+
+  /** 0 = full quality, 2 = cheapest. Steps the grain down on machines that cannot keep up. */
+  private auto = 0
+  get level() { return this.auto }
+  degrade() {
+    if (this.auto >= 2) return false
+    this.auto++
+    this.resize()
+    return true
+  }
 
   /** 'etch' = engraved line hatching (default), 'dots' = ordered dither. */
   setStyle(s: RenderStyle) { this.post.uniforms.etch.value = s === 'etch' ? 1 : 0 }
 
+  private rows() { return Math.min(GRAIN_ROWS[this.grain], [Infinity, GRAIN_ROWS.medium, GRAIN_ROWS.coarse][this.auto]) }
+
   resize() {
     // Work in device pixels so a dot can be a single physical pixel on HiDPI
     // screens. Each dot is a whole number of device pixels, so the grid stays even.
-    const dpr = Math.min(devicePixelRatio || 1, 2)
+    const dpr = Math.min(devicePixelRatio || 1, this.auto ? 1 : 2)
     const w = innerWidth, h = innerHeight
     const dh = Math.round(h * dpr)
-    const px = Math.max(1, Math.round(dh / GRAIN_ROWS[this.grain]))
+    const px = Math.max(1, Math.round(dh / this.rows()))
     const W = Math.ceil((w * dpr) / px), H = Math.ceil(dh / px)
     this.renderer.setPixelRatio(dpr)
     this.renderer.setSize(w, h, false)

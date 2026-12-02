@@ -3,7 +3,7 @@ import { CANVAS_STENCIL, CANVAS_TYPE, Sparks, lambert, marker, paintPanel, type 
 import type { Floor, Game } from '../game'
 import type { Lang } from '../i18n'
 import { Mission, type MissionCopy } from './mission'
-import { exitLift } from './common'
+import { exitLift, fieldNotes } from './common'
 
 // W · Workshop — the Personal Portfolio Site, and this game. Hidden until the
 // six floors are cleared. One button label must fit in four languages at two
@@ -41,7 +41,6 @@ const COPY: Record<Lang, Copy> = {
         ['My role', 'Owner, frontend builder, visual director, agent orchestrator'],
         ['The problem', 'An agent verifies only the face it touched. Fixing the Chinese version broke the English one at 375 px, and nobody looked.'],
       ],
-      job: 'One contact button, four languages, two screen widths. The dials on the console change all of them at once. Declare what you are going to check, turn the dials until every screen passes, then ship. After that there is one decision only a person can make.',
       start: ['This is where the place you are standing in gets built.', 'It looks perfect in the room you are facing. That is exactly the problem.'],
       end: 'That is how all of this was made. Agents did the building. Somebody had to look.',
       real: 'On this site',
@@ -71,7 +70,6 @@ const COPY: Record<Lang, Copy> = {
         ['我的角色', '網站擁有者、前端建構、視覺總監、Agent 協調者'],
         ['要解決的問題', 'AI 只驗證自己動過的那一面。改好中文版，英文版卻在 375px 壞掉，沒有人去看。'],
       ],
-      job: '一顆聯絡按鈕、四種語言、兩種螢幕寬度。控制台上的旋鈕會同時改到全部。先宣告這次要檢查哪些，再把旋鈕調到每個螢幕都過關，然後上線。最後還有一個只有人能做的決定。',
       start: ['你現在站的這個地方，就是在這裡蓋出來的。', '你面前這一間看起來很完美。問題就出在這裡。'],
       end: '這一切就是這樣做出來的。蓋的是 agent，但總要有人去看。',
       real: '在這個網站上',
@@ -229,12 +227,14 @@ export function createWorkshop(g: Game): Floor {
   kit.spot({ x: 0, y: 4.9, z: 0.6 }, { x: 0, y: 0.9, z: 0 }, 26, 0.75)
   const dust = kit.dust({ x0: -6, x1: 6, y0: 0.5, y1: 4.5, z0: -6, z1: 6 }, 60)
   exitLift(g, 5.0, 7.4, Math.PI).scale.setScalar(0.9)
+  fieldNotes(g, 'ws', [[-5.9, 2.4], [5.9, -2.4], [-2.6, 5.9]])
   kit.shadowsOn()
   const guide = marker(kit.scene)
   refresh()
 
   const mission = new Mission(g, 'ws', c.mission, {
     begin: () => {},
+    step: () => live ? 3 : !allSeen() ? 0 : allOk() ? 2 : 1,
     achs: ['mirror', 'stack'],
     stats: () => [[`${cells.filter((x) => !problem(x.r, x.v)).length}/${cells.length}`, c.fits]],
     cleared: () => { if (mission.miss === 0) g.unlock('mirror') },
@@ -247,6 +247,7 @@ export function createWorkshop(g: Game): Floor {
     enter: () => mission.briefing(),
     skip: () => mission.finish(true),
     skippable: () => mission.running,
+    help: () => mission.help(),
     objective() {
       if (!mission.running) return t.doneObj
       if (live) return c.objChoose

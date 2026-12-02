@@ -11,6 +11,8 @@ export interface SaveData {
   sound: boolean
   music: boolean
   grain?: Grain
+  /** Look speed multiplier (1 = default). */
+  sens?: number
   style?: RenderStyle
   cleared: FloorId[]
   /** Operating contracts collected; ids from floors/contracts.ts. */
@@ -21,13 +23,15 @@ export interface SaveData {
   oncall?: boolean
   achs: AchId[]
   heard: string[]
+  /** Field notes read, as "floor-index". */
+  notes: string[]
   bestBay?: number
 }
 
 const KEY = 'the-stack-save-v1'
 // Sound and music default on: nothing plays until the player clicks "Enter",
 // and both can be switched off from the title screen or the menu.
-const fresh = (): SaveData => ({ v: 1, sound: true, music: true, cleared: [], rules: [], achs: [], heard: [] })
+const fresh = (): SaveData => ({ v: 1, sound: true, music: true, cleared: [], rules: [], achs: [], heard: [], notes: [] })
 
 export function loadSave(): SaveData {
   try {

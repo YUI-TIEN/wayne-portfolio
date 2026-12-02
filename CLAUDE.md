@@ -105,7 +105,8 @@ A change is NOT done until, in this order:
     its copy colocated in en + zh-tw), `i18n.ts` (chrome, lobby, L4 copy).
   - Every floor uses `floors/mission.ts`: briefing → one mechanic → one boss →
     report mapping the game to the real work. Contracts live in
-    `floors/contracts.ts`. The workshop (`ws`) appears once six are cleared.
+    `floors/contracts.ts`; stakes, steps, hints, outcomes and field notes in
+    `floors/guide.ts` (each floor's `step()` indexes into its steps). The workshop (`ws`) appears once six are cleared.
   - **Built by its own config** into `dist/play/` + `dist/play-assets/`. Kept
     out of `vite.config.ts` so the game cannot re-chunk the site's bundle.
   - Facts must match the site copy (case studies, how-i-work, design); no

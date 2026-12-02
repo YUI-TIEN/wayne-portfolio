@@ -57,6 +57,8 @@ export class Kit {
   readonly scene = new THREE.Scene()
   readonly colliders: AABB[] = []
   readonly interact: THREE.Object3D[] = []
+  /** Small self-running props; the game calls these every frame. */
+  readonly tickers: ((dt: number, time: number) => void)[] = []
   readonly mat = {
     wall: lambert(0x6a6a6a), dark: lambert(0x3a3a3a), metal: lambert(0xd8d8d8), mid: lambert(0x9e9e9e),
     bright: new THREE.MeshBasicMaterial({ color: 0xffffff }), off: new THREE.MeshBasicMaterial({ color: 0x202020 }),
@@ -306,10 +308,38 @@ export class Kit {
     if (i >= 0) this.interact.splice(i, 1)
   }
 
+  /**
+   * Refresh shadow maps in turns instead of all of them every frame: a floor
+   * has up to six, and each one redraws the whole room. Lights that are nearly
+   * off are skipped. Call once per frame, before rendering.
+   */
+  shadowTurn(perFrame: number) {
+    if (!this.shadowLights) {
+      this.shadowLights = []
+      this.scene.traverse((o) => { const l = o as THREE.SpotLight; if (l.isLight && l.castShadow) this.shadowLights?.push(l) })
+      // First frame: every map has to exist.
+      for (const l of this.shadowLights) { l.shadow.autoUpdate = false; l.shadow.needsUpdate = true }
+      return
+    }
+    const ls = this.shadowLights
+    for (let n = 0, tried = 0; n < perFrame && tried < ls.length; tried++) {
+      const l = ls[this.turn = (this.turn + 1) % ls.length]
+      if (l.intensity < 0.5) continue
+      l.shadow.needsUpdate = true
+      n++
+    }
+  }
+  private shadowLights: THREE.SpotLight[] | null = null
+  private turn = 0
+
   dispose() {
     this.scene.traverse((o) => {
+      // Lights own their shadow maps; nothing else frees them.
+      if ((o as THREE.Light).isLight) (o as THREE.Light).dispose()
       const m = o as THREE.Mesh
-      if (m.geometry && !geoCache.has(geoKey(m.geometry))) m.geometry.dispose()
+      // Cached boxes are shared between floors. Compare the object, not its size: a
+      // one-off box can have the same dimensions as a cached one.
+      if (m.geometry && geoCache.get(geoKey(m.geometry)) !== m.geometry) m.geometry.dispose()
       const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []
       for (const mt of mats) {
         const map = (mt as THREE.MeshBasicMaterial).map

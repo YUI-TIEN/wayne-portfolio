@@ -4,6 +4,7 @@ import type { Floor, Game } from '../game'
 import { h, button } from '../ui'
 import { fill, type FloorId } from '../i18n'
 import { CONTRACTS, MAIN_FLOORS, allCleared, nextFloor } from './contracts'
+import { GUIDE, NOTES_PER_FLOOR } from './guide'
 
 // The hub: a double-height hall lit by low sun through three tall windows.
 // Everything a hurried visitor needs is one interaction away: the lift
@@ -257,6 +258,9 @@ export function createLobby(g: Game): Floor {
           h('h3', {}, t.floors[f]),
           h('ul', { class: 'list' }, ...CONTRACTS[f].map((c) => got.includes(c.id) ? h('li', {}, c.text[g.lang]) : h('li', { class: 'off' }, '???'))),
         ]),
+        h('div', { class: 'file' },
+          h('h2', {}, `${t.notesLabel} ${g.save.notes.length}/${binder.length * NOTES_PER_FLOOR}`),
+          ...binder.flatMap((f) => GUIDE[g.lang][f].notes.filter((_, i) => g.save.notes.includes(`${f}-${i}`)).map(([head, body]) => h('p', {}, h('strong', {}, head + '. '), body)))),
         h('div', { class: 'actions' }, button(t.close, () => g.resume(), 'primary')),
       )
     }),

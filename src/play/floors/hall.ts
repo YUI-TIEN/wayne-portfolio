@@ -4,7 +4,7 @@ import { Carry } from '../engine/carry'
 import type { Floor, Game } from '../game'
 import type { Lang } from '../i18n'
 import { Mission, type MissionCopy } from './mission'
-import { exitLift, shuffle } from './common'
+import { exitLift, shuffle, fieldNotes } from './common'
 
 // L2 · Broadcast Hall — AI Character Live Runtime. The player directs a live
 // show from three buttons: build the agenda from the character, then for each
@@ -43,7 +43,6 @@ const COPY: Record<Lang, Copy> = {
         ['My role', 'Project lead, persona designer, runtime debugger, live flow owner'],
         ['The problem', 'AI characters had to feel alive and still be stable enough to stream for hours.'],
       ],
-      job: 'Direct a live show from the desk. First build the agenda from the character. Then, for every chat message: stay on script, go off script, or decline. If something breaks on air, you fix it on air.',
       start: ['The performer tonight is a stand-in made for this drill. Read the character sheet on the left before you touch anything.', 'Everything starts from the character. Not from a template.'],
       end: 'She never left the air. That is the whole job.',
       real: 'In the runtime',
@@ -103,7 +102,6 @@ const COPY: Record<Lang, Copy> = {
         ['我的角色', '專案主導、人格設計、Runtime 除錯、直播流程負責人'],
         ['要解決的問題', 'AI 角色要讓人感覺是活的，又要穩到能連續直播好幾個小時。'],
       ],
-      job: '坐上導播台，帶完一場直播。先從角色出發排節目；接著每一則留言都要判斷：照腳本、脫稿，還是婉拒。直播中有東西壞掉，就在直播中修好。',
       start: ['今晚上台的是為了這次演練寫的替身角色。動手之前，先讀左邊的角色設定。', '一切從角色出發，不是從範本出發。'],
       end: '她沒有斷過訊，整份工作就是這件事。',
       real: '在 Runtime 裡',
@@ -372,6 +370,7 @@ export function createHall(g: Game): Floor {
   const tally = kit.sign(c.onair, 'the hall is live', 2.6); tally.position.set(0, 7.0, -12.1)
   const dust = kit.dust({ x0: -9, x1: 9, y0: 1, y1: 7, z0: -11, z1: 4 }, 110)
   exitLift(g, 2, 7.9, Math.PI)
+  fieldNotes(g, 'l2', [[-9.8, -6.6], [9.8, -6.8], [-9.6, 7.0]])
   kit.shadowsOn()
 
   const mission = new Mission(g, 'l2', c.mission, {
@@ -380,6 +379,7 @@ export function createHall(g: Game): Floor {
       queue = shuffle([...take('script', 3), ...take('off', 3), ...take('no', 4)])
       dealAgenda()
     },
+    step: () => phase === 'agenda' ? 0 : phase === 'frozen' ? 2 : n >= FREEZE_AT ? 3 : 1,
     clear: () => { carry.giveBack(); if (phase === 'live') phase = 'end' },
     achs: ['onair'],
     stats: () => [[`${results.filter(Boolean).length}/${SHOW}`, c.chat], [`${Math.round(energy)}%`, c.energy]],
@@ -391,6 +391,7 @@ export function createHall(g: Game): Floor {
     enter: () => mission.briefing(),
     skip: () => mission.finish(true),
     skippable: () => mission.running,
+    help: () => mission.help(),
     key(code) { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(code); if (i >= 0 && Math.hypot(g.player.pos.x, g.player.pos.z) < 3.5) press(i) },
     objective() {
       if (!mission.running) return t.doneObj

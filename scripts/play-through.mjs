@@ -1,6 +1,6 @@
 // Plays every floor of /play/ to the end in a real browser and fails if one
 // cannot be finished. Needs the dev server: `npm run dev`, then
-//   node scripts/play-through.mjs [--lang zh-tw] [--only l2,l5] [--shots dir]
+//   node scripts/play-through.mjs [--lang zh-tw] [--only l2,l5] [--oncall] [--shots dir]
 //
 // It plays the way a person would, minus the walking time: for each target it
 // flood-fills the floor from the spawn point through the real colliders, stands
@@ -20,6 +20,17 @@ const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 300)) })
 await page.setViewport({ width: 1280, height: 720 })
+await page.evaluateOnNewDocument((oncall) => {
+  if (oncall) localStorage.setItem('the-stack-save-v1', JSON.stringify({ v: 1, sound: true, music: true, oncall: true, cleared: [], rules: [], achs: [], heard: [], notes: [] }))
+  // Text drawn past the edge of its canvas is cut off in the world.
+  window.cut = new Set()
+  const fill = CanvasRenderingContext2D.prototype.fillText
+  CanvasRenderingContext2D.prototype.fillText = function (t, x, y, w) {
+    const m = this.measureText(t), tw = w ? Math.min(w, m.width) : m.width, l = this.textAlign === 'center' ? x - tw / 2 : this.textAlign === 'right' ? x - tw : x, T = this.getTransform()
+    if (String(t).trim() && (l * T.a + T.e < -1 || (l + tw) * T.a + T.e > this.canvas.width + 1 || y * T.d + T.f > this.canvas.height + 1)) window.cut.add(String(t))
+    return fill.apply(this, arguments)
+  }
+}, process.argv.includes('--oncall'))
 await page.goto(`${URL_}/play/?lang=${LANG}`, { waitUntil: 'load' })
 await page.waitForFunction(() => window.stack && !document.getElementById('title').hidden, { timeout: 30000 })
 console.log('GPU:', await page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?' }))
@@ -260,6 +271,8 @@ for (const id of ONLY) {
       window.T.map = window.stack.floor.answers
       for (const m of window.stack.kit.interact) { const k = window.T.label(m).match(/([A-Z]\d)$/); if (k) m.userData.spk = k[1] }
     })
+    // Every field note can be walked to and read, and reading one gives control back.
+    for (let i = 0; i < 3; i++) { await use(zh ? '\] 現場筆記' : '\] Field note'); await until(() => window.stack.mode === 'sheet', 'field note ' + (i + 1), 4000); await page.click('#sheetBody button.primary'); await sleep(150) }
     await solve[id]()
     await until((f) => window.stack.save.cleared.includes(f), id + ' to clear', 30000, id)
     await until(() => window.stack.mode === 'sheet', 'the report', 20000); await sleep(500); await shot(id + '-report')
@@ -272,6 +285,8 @@ for (const id of ONLY) {
     await shot(id + '-FAIL')
   }
 }
+const cut = await page.evaluate(() => [...window.cut])
+if (cut.length) errors.push('text cut off on a board: ' + cut.join(' | '))
 console.log(errors.length ? 'page errors:\n' + [...new Set(errors)].join('\n') : 'no page errors')
 await browser.close()
 process.exit(failed || errors.length ? 1 : 0)

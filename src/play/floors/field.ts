@@ -5,7 +5,7 @@ import type { Floor, Game } from '../game'
 import { h, button } from '../ui'
 import type { Lang } from '../i18n'
 import { Mission, type MissionCopy } from './mission'
-import { exitLift, shuffle } from './common'
+import { exitLift, shuffle, fieldNotes } from './common'
 
 // L5 · The Field — Forward Deployed Engineer, now. A customer's yard at night,
 // with machines that already run and must not be replaced.
@@ -40,8 +40,8 @@ const COPY: Record<Lang, Copy> = {
         ['When', '2026 to present'],
         ['My role', 'Work with frontline users to define needs, workflows and production acceptance, then make the deployment work'],
         ['The rule', 'These machines already run. Add to them. Do not replace them.'],
+        ['The place', 'Invented for this floor. The steps are the ones I really use.'],
       ],
-      job: 'Talk to the three people who work here. Add what they need on top of what they have. Then switch off the lab light and see what still works, walk their real flow yourself, and hand it over. The site is invented for this floor; the steps are the ones I use.',
       start: ['Last floor. Nobody here cares that the demo worked.', 'Start with the people, not the machine. Ask what hurts.'],
       end: 'It is still running, and neither of us is in the room. Good work.',
       real: 'In the job',
@@ -100,8 +100,8 @@ const COPY: Record<Lang, Copy> = {
         ['時間', '2026 年到現在'],
         ['我的角色', '跟第一線使用者一起定義需求、流程和上線驗收，再把部署做到真的能用'],
         ['規則', '這裡的機器本來就在運轉。往上加，不要換掉。'],
+        ['這個現場', '為了這一層虛構的，步驟是我真的在用的。'],
       ],
-      job: '先跟在這裡工作的三個人聊。把他們需要的東西，加在現有的機器上。接著關掉實驗室燈，看看還剩什麼能用；自己走一遍真實流程，最後交接出去。這個現場是為了這一層虛構的，步驟是我真的在用的。',
       start: ['最後一層了。這裡沒有人在乎 demo 跑不跑得動。', '先找人，不要先找機器。問問哪裡痛。'],
       end: '它還在跑，而我們兩個都不在現場。做得好。',
       real: '在工作裡',
@@ -370,11 +370,13 @@ export function createField(g: Game): Floor {
   const cover = kit.card(0.66, 0.86, 300, (q, W, HH) => paintPanel(q, W, HH, c.manual, 'FIELD MANUAL', 30), book); cover.mesh.rotation.x = -Math.PI / 2; cover.mesh.position.y = 0.065
   carry.add('manual', book, c.manualText, [1.2, 1.2, 1.2], c.manualPick, 0.3)
   const dust = kit.dust({ x0: -11, x1: 11, y0: 0.5, y1: 8, z0: -8, z1: 8 }, 90)
+  fieldNotes(g, 'l5', [[11.4, -9.6], [-11.4, -10.6], [11.4, 9.4]])
   kit.shadowsOn()
   const guide = marker(kit.scene)
 
   const mission = new Mission(g, 'l5', c.mission, {
     begin: () => {},
+    step: () => ({ talk: 0, install: 1, switch: 2, diagnose: 3, walk: 4, manual: 5, leave: 5, end: 5 })[step],
     clear: () => { carry.giveBack() },
     achs: ['handover'],
     stats: () => [[`${told.filter(Boolean).length}/3`, c.criteria], [`${sorted}/${tickets.length}`, c.ticketHead]],
@@ -387,6 +389,7 @@ export function createField(g: Game): Floor {
     enter: () => mission.briefing(),
     skip: () => mission.finish(true),
     skippable: () => mission.running,
+    help: () => mission.help(),
     objective() {
       if (!mission.running || step === 'end') return t.doneObj
       if (carry.held) return carry.held.id === 'manual' ? c.objCarryManual : carry.held.id.startsWith('tk') ? c.objCarryTicket : c.objCarryMod

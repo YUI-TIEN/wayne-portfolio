@@ -2,6 +2,7 @@ import type { Game } from '../game'
 import { h, button } from '../ui'
 import { fill, type AchId, type FloorId } from '../i18n'
 import { CONTRACTS, nextFloor } from './contracts'
+import { GUIDE, type Guide } from './guide'
 
 // Every floor runs the same loop so players only learn it once:
 // briefing → one core mechanic → (one boss) → a report that says which real
@@ -11,7 +12,6 @@ import { CONTRACTS, nextFloor } from './contracts'
 export interface MissionCopy {
   /** Briefing rows: project, when, role, problem. */
   rows: [string, string][]
-  job: string
   /** Radio lines when the run starts / ends. */
   start: string[]
   end: string
@@ -27,6 +27,8 @@ export interface MissionCopy {
 
 interface Hooks {
   begin: () => void
+  /** Which of the guide's steps the player is on. */
+  step: () => number
   /** Remove carried items and timers when the run ends or is skipped. */
   clear?: () => void
   achs: AchId[]
@@ -46,6 +48,11 @@ export class Mission {
   elapsed = 0
   miss = 0
   private streak = 0
+  private at = -1
+  private furthest = -1
+  /** Seconds without progress; a stuck player gets the step's hint, others never hear it. */
+  private idle = 0
+  private readonly guide: Guide
   private readonly g: Game
   private readonly id: FloorId
   private readonly c: MissionCopy
@@ -53,6 +60,7 @@ export class Mission {
 
   constructor(g: Game, id: FloorId, c: MissionCopy, hooks: Hooks) {
     this.g = g; this.id = id; this.c = c; this.hooks = hooks
+    this.guide = GUIDE[g.lang][id]
   }
 
   get running() { return this.phase === 'run' }
@@ -61,6 +69,19 @@ export class Mission {
   tick(dt: number, active: boolean) {
     if (this.phase !== 'run' || !active) return false
     this.elapsed += dt
+    this.idle += dt
+    const s = Math.min(this.hooks.step(), this.guide.steps.length - 1), st = this.guide.steps[s], t = this.g.t
+    if (s !== this.at) {
+      this.at = s; this.idle = 0
+      const head = fill(t.stepOf, { a: String(s + 1), b: String(this.guide.steps.length) })
+      this.g.ui.step(`${head} · ${st.name}`)
+      // Steps can repeat (a new poster, a new part); only the first visit gets a title card.
+      if (s > this.furthest) {
+        this.furthest = s
+        this.g.ui.stepCard(st.boss ? t.bossTag : head, st.name, st.how, st.boss)
+        if (!st.boss) this.g.sfx.step2()
+      }
+    } else if (this.idle > 45) { this.idle = -30; this.g.ui.say([st.hint]) }
     return true
   }
 
@@ -70,7 +91,7 @@ export class Mission {
   }
 
   good(head: string, body: string) {
-    this.streak = 0
+    this.streak = 0; this.idle = 0
     this.g.fx.flash = this.g.reduceMotion ? 0 : 0.08
     this.g.ui.toast(head, body)
     this.g.sfx.ok()
@@ -78,7 +99,7 @@ export class Mission {
 
   /** A wrong move always says why. Two in a row also gets a hint on the radio. */
   bad(head: string, why: string, hint?: string) {
-    this.miss++; this.streak++
+    this.miss++; this.streak++; this.idle = 0
     this.g.player.shake = 0.35
     this.g.fx.noise = 0.6
     this.g.ui.toast(head, why, 'bad')
@@ -91,18 +112,40 @@ export class Mission {
     const [code, name] = t.floors[this.id].split(' · ')
     const start = () => { g.resume(); this.begin() }
     g.showSheet((root) => root.append(
-      h('span', { class: 'label' }, fill(t.briefHead, { f: code })),
+      h('span', { class: 'label' }, `${fill(t.briefHead, { f: code })} · ${fill(t.minutes, { n: this.guide.minutes })}`),
       h('h2', {}, name),
-      h('dl', { class: 'brief' }, ...c.rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
-      h('h3', {}, t.briefJobLabel),
-      h('p', {}, c.job),
+      h('p', { class: 'why' }, this.guide.why),
+      ...this.rules(false),
       h('div', { class: 'actions' }, button(t.start, start, 'primary'), button(t.briefSkip, () => this.finish(true))),
+      h('h3', {}, t.briefFacts),
+      h('dl', { class: 'brief' }, ...c.rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
     ), start)
+  }
+
+  /** Steps, what counts as a mistake, when it is done. The boss stays unnamed until it has appeared. */
+  private rules(current: boolean) {
+    const { guide: gd, g } = this, t = g.t
+    const boss = gd.steps.findIndex((s) => s.boss)
+    const known = boss < 0 || this.furthest >= boss ? gd.steps : [...gd.steps.slice(0, boss), { name: t.hidden, how: t.hiddenLine }]
+    return [
+      h('h3', {}, t.howTitle),
+      h('ol', { class: 'steps' }, ...known.map((s, i) => h('li', current && i === this.at ? { class: 'now' } : {}, h('b', {}, s.name), h('span', {}, s.how)))),
+      h('dl', { class: 'terms' }, h('dt', {}, t.mistakeLabel), h('dd', {}, gd.mistake), h('dt', {}, t.doneLabel), h('dd', {}, gd.done)),
+    ]
+  }
+
+  /** The same rules again, from the menu. */
+  help() {
+    const { g } = this
+    g.showSheet((root) => root.append(
+      h('span', { class: 'label' }, g.t.howButton), h('h2', {}, g.t.floors[this.id].split(' · ')[1]),
+      ...this.rules(true), h('div', { class: 'actions' }, button(g.t.resume, () => g.resume(), 'primary')),
+    ))
   }
 
   private begin() {
     this.phase = 'run'
-    this.elapsed = 0; this.miss = 0; this.streak = 0
+    this.elapsed = 0; this.miss = 0; this.streak = 0; this.idle = 0; this.at = -1; this.furthest = -1
     this.g.ui.skipButton(true)
     this.hooks.begin()
     this.g.radioOnce(this.id + 'Start', this.c.start)
@@ -114,6 +157,7 @@ export class Mission {
     const floor = g.floor
     this.phase = 'done'
     g.ui.skipButton(false)
+    g.ui.step(); g.ui.hideStepCard()
     this.hooks.clear?.()
     if (!skipped) {
       g.clearFloor(this.id)
@@ -135,8 +179,8 @@ export class Mission {
         : null
       root.append(
         h('span', { class: 'label' }, t.reportLabel),
-        h('div', { class: 'stamp', 'aria-hidden': 'true' }, skipped ? t.stampFiled : t.stampCleared),
-        h('h2', {}, skipped ? t.filedHead : this.miss === 0 ? t.doneClean : t.doneOk),
+        h('h2', { class: 'stamped' }, skipped ? t.filedHead : this.miss === 0 ? t.doneClean : t.doneOk),
+        ...(skipped ? [] : [h('p', { class: 'why' }, this.guide.result[this.miss === 0 ? 0 : this.miss <= 3 ? 1 : 2])]),
         ...(skipped ? [] : [h('div', { class: 'stats', style: `--n:${cells.length}` }, ...cells.map(([v, k]) => stat(v, k)))]),
         g.achChips(this.hooks.achs),
         h('div', { class: 'file' },
@@ -150,6 +194,7 @@ export class Mission {
           h('h3', {}, skipped ? t.contractsHere : t.contractsAdded),
           h('ul', { class: 'list' }, ...CONTRACTS[this.id].map((r) => h('li', {}, r.text[g.lang]))),
           ...(c.more.length ? [h('h3', {}, t.moreLabel), ...c.more.map(([k, v]) => h('p', {}, h('strong', {}, k), ' ', v))] : [])),
+        ...(next && next !== this.id ? [h('p', { class: 'hook' }, h('strong', {}, fill(t.nextUp, { f: t.floors[next].split(' · ')[1] })), ' ', GUIDE[g.lang][next].why)] : []),
         h('div', { class: 'actions' },
           onward,
           h('a', { href: c.href, target: '_blank', rel: 'noopener' }, t.readCase),
@@ -157,6 +202,7 @@ export class Mission {
           button(t.backToLobby, () => g.leaveTo('lobby')),
         ),
       )
+      g.ui.stampPage(root, skipped ? t.stampFiled : t.stampCleared, () => g.sfx.stamp(), g.reduceMotion)
     })
   }
 }

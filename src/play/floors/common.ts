@@ -1,6 +1,10 @@
 import * as THREE from 'three'
 import { lambert } from '../engine/kit'
 import type { Game } from '../game'
+import { h, button } from '../ui'
+import { fill, type FloorId } from '../i18n'
+import { MAIN_FLOORS } from './contracts'
+import { GUIDE, NOTES_PER_FLOOR } from './guide'
 
 /** A lift back to the lobby. At yaw 0 the doors face +z. */
 export function exitLift(g: Game, x: number, z: number, yaw: number) {
@@ -17,6 +21,44 @@ export function exitLift(g: Game, x: number, z: number, yaw: number) {
     use: () => { g.sfx.lift(); void g.goto('lobby') },
   }, lift).position.set(0, 1.8, 0.3)
   return lift
+}
+
+/** Optional reading: slips of paper left around a floor. Reading one pauses the floor. */
+export function fieldNotes(g: Game, id: FloorId, spots: [x: number, z: number][]) {
+  const { kit, t } = g
+  GUIDE[g.lang][id].notes.forEach(([title, body], i) => {
+    const key = `${id}-${i}`, [x, z] = spots[i]
+    const read = () => g.save.notes.includes(key)
+    kit.cyl(0.03, 0.16, 0.95, x, 0.47, z, kit.mat.metal, 8)
+    const slip = new THREE.Group(); slip.position.set(x, 1.22, z); kit.scene.add(slip)
+    for (const s of [0, Math.PI]) {
+      const c = kit.card(0.34, 0.44, 120, (q, W, H) => {
+        q.fillStyle = '#fff'; q.fillRect(0, 0, W, H); q.fillStyle = '#000'; q.fillRect(14, 16, W * 0.5, 12)
+        for (let k = 0; k < 6; k++) q.fillRect(14, 46 + k * 17, W - 28 - (k % 3) * 18, 5)
+      }, slip)
+      c.mesh.rotation.y = s; c.mesh.position.z = s ? -0.004 : 0.004
+    }
+    kit.collide(x, z, 0.3, 0.3)
+    kit.hitbox(0.7, 1.1, 0.7, {
+      label: () => `[${g.verb}] ${read() ? t.noteRead : t.note}`, peek: () => read() ? title : '',
+      use: () => {
+        if (!read()) {
+          g.save.notes.push(key); g.persist(); g.sfx.pick()
+          if (MAIN_FLOORS.every((f) => g.save.notes.filter((n) => n.startsWith(f + '-')).length === NOTES_PER_FLOOR)) g.unlock('notes')
+        }
+        const n = g.save.notes.filter((k) => k.startsWith(id + '-')).length
+        g.showSheet((root) => root.append(
+          h('span', { class: 'label' }, fill(t.noteOf, { a: String(n), b: String(NOTES_PER_FLOOR) })),
+          h('h2', {}, title), h('p', { class: 'lede' }, body),
+          h('div', { class: 'actions' }, button(t.resume, () => g.resume(), 'primary')),
+        ))
+      },
+    }).position.set(x, 1.15, z)
+    kit.tickers.push((dt, time) => {
+      slip.rotation.y += dt * (read() ? 0.25 : 1.1)
+      slip.position.y = (read() ? 1.1 : 1.24) + (g.reduceMotion || read() ? 0 : Math.sin(time * 2 + i) * 0.05)
+    })
+  })
 }
 
 export function shuffle<T>(a: readonly T[]) {

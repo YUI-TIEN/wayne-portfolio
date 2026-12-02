@@ -3,7 +3,7 @@ import { lambert, marker, Sparks, type Bounds } from '../engine/kit'
 import type { Floor, Game } from '../game'
 import { fill, type Request, type StationKey } from '../i18n'
 import { Mission } from './mission'
-import { exitLift, shuffle } from './common'
+import { exitLift, shuffle, fieldNotes } from './common'
 
 // L4 · Deploy Bay — OpenClaw. Requests arrive from Discord on the intake
 // belt; the player carries each one to MEMORY, MODEL or TOOLS, and stops
@@ -152,6 +152,7 @@ export function createDeployBay(g: Game): Floor {
   const flights: { pk: Packet; from: THREE.Vector3; to: THREE.Vector3; t: number; correct: boolean }[] = []
   const mission = new Mission(g, 'l4', t.bay, {
     begin: startShift,
+    step: () => fog === null ? 0 : 1,
     clear: () => { clearPackets(); fog = null; for (const st of Object.values(stations)) { st.known = true; st.sign.visible = true } },
     achs: ['first', 'guard', 'gate', 'walk', 'clean', 'fast', 'fog'],
     stats: () => [[`${routedOk}/${SHIFT}`, t.statRouted], [`${blocked}/${guardTotal}`, t.statRules]],
@@ -223,6 +224,7 @@ export function createDeployBay(g: Game): Floor {
     stations[key] = st
   }
   const beltMarker = marker(kit.scene)
+  fieldNotes(g, 'l4', [[-11.2, -7.0], [11.2, 2.2], [3.4, -10.6]])
   kit.shadowsOn()
 
   // --- Packets ---
@@ -339,6 +341,7 @@ export function createDeployBay(g: Game): Floor {
     enter: () => mission.briefing(),
     skip: () => mission.finish(true),
     skippable: () => mission.running,
+    help: () => mission.help(),
     objective() {
       if (!mission.running) return t.doneObj
       if (fog !== null) return held ? t.fog.obj : t.fog.wait
