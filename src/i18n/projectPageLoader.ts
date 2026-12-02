@@ -69,12 +69,16 @@ export function useProjectPageCopy(lang: Lang): ProjectPageCopy | null {
     // below resolves the new one.
   }
 
-  // Kicks off (or joins) the import when `lang` isn't cached yet. `cancelled`
+  // Kicks off (or joins) the import for `lang`. `cancelled`
   // guards both out-of-order resolution (if `lang` changes again before this
   // settles, the cleanup fires and this stale resolution no-ops instead of
   // stomping a newer request) and setState-after-unmount.
+  //
+  // No early return when the locale is already cached: the import can settle
+  // between this component's first render (state: null) and this effect, and
+  // returning then left the page on its loader forever. load() resolves at
+  // once from the cache, and setting an unchanged value is a no-op.
   useEffect(() => {
-    if (cache.has(lang)) return
     let cancelled = false
     load(lang).then((resolved) => {
       if (cancelled) return
