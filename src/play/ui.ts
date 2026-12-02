@@ -191,9 +191,6 @@ export class UI {
     $('handMeta').textContent = hint
   }
 
-  /** Viewfinder frame while a floor has the evidence camera out. */
-  viewfinder(on: boolean) { document.body.classList.toggle('camera', on) }
-
   toast(head: string, body: string, kind: '' | 'bad' | 'ach' = '') {
     const box = $('toasts')
     const key = head + '\n' + body

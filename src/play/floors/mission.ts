@@ -102,6 +102,13 @@ export class Mission {
     this.g.sfx.ok(this.chain)
   }
 
+  /** Same, without stopping to say so: for floors where this happens every second. */
+  hit() {
+    this.streak = 0; this.idle = 0
+    this.bestChain = Math.max(this.bestChain, ++this.chain)
+    this.g.ui.chain(this.chain)
+  }
+
   /** A wrong move always says why. Two in a row also gets a hint on the radio. */
   bad(head: string, why: string, hint?: string) {
     this.miss++; this.streak++; this.idle = 0; this.chain = 0
