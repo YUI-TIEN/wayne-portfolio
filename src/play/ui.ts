@@ -28,10 +28,14 @@ export class UI {
   private radioTimer = 0
   private radioShown = 0
   private radioLine = ''
+  private cardTimer = 0
   private readonly cps: number
 
   constructor(t: Strings) {
     this.t = t
+    // Phone layouts hang notices and the radio off the bottom of the status plate.
+    const st = $('status')
+    new ResizeObserver(() => $('hud').style.setProperty('--sb', Math.round(st.getBoundingClientRect().bottom) + 'px')).observe(st)
     this.cps = t.htmlLang === 'en' ? 42 : 20
     document.querySelectorAll<HTMLElement>('.sheet').forEach((s) => { s.dataset.manual = t.manual })
     document.querySelectorAll<HTMLElement>('[data-t]').forEach((el) => {
@@ -62,6 +66,66 @@ export class UI {
       const r = results[i]
       el.append(h('i', r === true ? { class: 'ok' } : r === false ? { class: 'bad' } : {}))
     }
+  }
+
+  /** "Step 2 of 3 · Hang it" above the objective, or just "Objective". */
+  step(text = this.t.objective) {
+    const o = $('objStep')
+    if (o.textContent !== text) o.textContent = text
+  }
+
+  /** Title card for a new step. It never takes control away. */
+  stepCard(head: string, name: string, line: string, boss = false) {
+    const el = $('stepCard')
+    ;(el.children[0] as HTMLElement).textContent = head
+    ;(el.children[1] as HTMLElement).textContent = name
+    ;(el.children[2] as HTMLElement).textContent = line
+    el.classList.toggle('boss', boss)
+    el.hidden = true
+    void el.offsetWidth // restart the CSS animation
+    el.hidden = false
+    clearTimeout(this.cardTimer)
+    this.cardTimer = window.setTimeout(() => { el.hidden = true }, boss ? 5200 : 4200)
+  }
+  hideStepCard() { clearTimeout(this.cardTimer); $('stepCard').hidden = true }
+
+  /**
+   * Stamp a page: the stamp comes in, winds up, slams, rests for a beat and
+   * lifts off the print. Print, jolt, ink specks and sound share one frame.
+   */
+  stampPage(page: HTMLElement, text: string, hit: () => void, still: boolean) {
+    const print = h('div', { class: 'stamp', 'aria-hidden': 'true' }, text)
+    page.append(print)
+    if (still) return
+    const press = h('div', { class: 'press', 'aria-hidden': 'true' }, h('i', {}), h('b', {}))
+    page.append(press)
+    print.style.visibility = 'hidden'
+    const total = 1500, contact = 0.6
+    press.animate([
+      { transform: 'translate(300px, -90px) rotate(24deg)', opacity: 0, easing: 'cubic-bezier(.2,.8,.3,1)' },
+      { transform: 'translate(10px, -26px) rotate(-5deg)', opacity: 1, offset: 0.38, easing: 'ease-in-out' },
+      { transform: 'translate(18px, -50px) rotate(3deg)', offset: 0.53, easing: 'cubic-bezier(.7,0,1,.6)' },
+      { transform: 'translate(0, 0) rotate(-9deg) scale(1.05, .86)', offset: contact, easing: 'linear' },
+      { transform: 'translate(0, 0) rotate(-9deg) scale(1, 1)', offset: 0.69, easing: 'cubic-bezier(.5,0,.8,.4)' },
+      { transform: 'translate(330px, -120px) rotate(20deg)', opacity: 1, offset: 0.98 },
+      { transform: 'translate(330px, -120px) rotate(20deg)', opacity: 0 },
+    ], { duration: total, delay: 350, fill: 'both' }).finished.then(() => press.remove(), () => {})
+    setTimeout(() => {
+      if (!print.isConnected) return // the page was closed first
+      hit()
+      print.style.visibility = ''
+      // Wet ink is solid; it dries to the worn print.
+      print.animate([{ opacity: 1, transform: 'rotate(-9deg) scale(1.07)' }, { opacity: 1, transform: 'rotate(-9deg) scale(1)', offset: 0.12 }, { opacity: 0.82, transform: 'rotate(-9deg)' }], { duration: 900, easing: 'ease-out' })
+      page.animate([{ transform: 'none' }, { transform: 'translate(-3px, 7px) rotate(.35deg)' }, { transform: 'translate(2px, -3px)' }, { transform: 'none' }], { duration: 230, easing: 'ease-out' })
+      const w = print.offsetWidth / 2, hh = print.offsetHeight / 2
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2 + Math.random() * 0.4, d = 26 + Math.random() * 46
+        const s = h('span', { class: 'speck', 'aria-hidden': 'true' })
+        s.style.left = print.offsetLeft + w + Math.cos(a) * w + 'px'; s.style.top = print.offsetTop + hh + Math.sin(a) * hh + 'px'
+        page.append(s)
+        s.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d * 0.7}px) scale(.3)`, opacity: 0 }], { duration: 380 + Math.random() * 220, easing: 'cubic-bezier(.1,.8,.4,1)', fill: 'both' }).finished.then(() => s.remove(), () => {})
+      }
+    }, 350 + total * contact)
   }
 
   objective(text: string) {

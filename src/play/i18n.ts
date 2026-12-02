@@ -7,7 +7,7 @@ export type StationKey = 'MEMORY' | 'MODEL' | 'TOOLS' | 'GUARD'
 export type RuleId = 'merge' | 'restart' | 'scope' | 'debt' | 'stale'
 export type FloorId = 'roof' | 'l1' | 'l2' | 'l3' | 'l4' | 'l5' | 'ws'
 export type AchId = 'lobby' | 'first' | 'guard' | 'gate' | 'walk' | 'clean' | 'fast' | 'fog'
-  | 'curator' | 'film' | 'onair' | 'zero' | 'handover' | 'mirror' | 'stack'
+  | 'notes' | 'curator' | 'film' | 'onair' | 'zero' | 'handover' | 'mirror' | 'stack'
 
 import type { MissionCopy } from './floors/mission'
 
@@ -43,7 +43,7 @@ export interface Strings {
   
   // deploy bay
   
-  briefJobLabel: string; briefSkip: string
+  briefFacts: string; briefSkip: string
   routed: string; 
   objPick: string; objRoute: string; objWait: string
   pickUp: string; handsFull: string; handsFullBody: string; routeTo: string
@@ -58,7 +58,9 @@ export interface Strings {
   fileLabel: string; 
   readCase: string; 
   // shared mission loop
-  noGpu: string
+  stepOf: string; bossTag: string; hidden: string; hiddenLine: string; howTitle: string; howButton: string; mistakeLabel: string; doneLabel: string; minutes: string; nextUp: string
+  note: string; noteRead: string; noteOf: string; notesLabel: string
+  noGpu: string; sensLabel: string
   briefHead: string; start: string; mistakes: string; handsFullPut: string
   filedHead: string; doneClean: string; doneOk: string; mapLabelFiled: string
   contractsHere: string; contractsAdded: string; moreLabel: string; nextFloor: string; playAgain: string
@@ -117,7 +119,7 @@ const en: Strings = {
   
   
   
-  briefJobLabel: 'Your job this shift',
+  briefFacts: 'The real work behind it',
   
   briefSkip: 'Skip to the case file',
   routed: 'Routed', 
@@ -162,7 +164,9 @@ const en: Strings = {
   
   
   readCase: 'Read the full case study', 
-  noGpu: 'This browser cannot draw the game.',
+  stepOf: 'Step {a} of {b}', bossTag: 'Something is wrong', hidden: '? ? ?', hiddenLine: 'Something will go wrong. It always does.', howTitle: 'How it works', howButton: 'How this floor works', mistakeLabel: 'A mistake is', doneLabel: 'Done when', minutes: 'About {n} minutes', nextUp: 'Next: {f}.',
+  note: 'Field note', noteRead: 'Read it again', noteOf: 'Field note {a} of {b}', notesLabel: 'Field notes found',
+  noGpu: 'This browser cannot draw the game.', sensLabel: 'Look speed',
   briefHead: '{f} · Briefing', start: 'Start', mistakes: 'Mistakes', handsFullPut: 'Put down what you are holding first.',
   filedHead: 'Case file. Come back and play this floor any time.', doneClean: 'Floor cleared. Not one mistake.', doneOk: 'Floor cleared. It holds.',
   mapLabelFiled: 'What this floor stands for', contractsHere: 'The contracts this floor is about', contractsAdded: 'Added to your contract binder',
@@ -177,7 +181,6 @@ const en: Strings = {
       ['My role', 'Creator, system designer, agent ops engineer, runtime implementer'],
       ['The problem', 'Every tool switch or restart meant re-explaining project state, and agents ignored workflow rules.'],
     ],
-    job: 'Route 10 requests from Discord. Send each one to MEMORY, MODEL or TOOLS, and stop the ones that break a rule at GUARD. Then the machine reboots.',
     start: ['This is OpenClaw, the system I run my own work through. Read each request before you route it.', 'Some of them should never run at all. Those go to GUARD.'],
     end: 'New session, same state. Nobody had to explain anything twice.',
     real: 'In OpenClaw',
@@ -215,6 +218,7 @@ const en: Strings = {
     clean: ['Clean shift', 'Finished a shift with zero misroutes.'],
     fast: ['Under three minutes', 'Finished a Deploy Bay shift in under 3:00.'],
     fog: ['Reliable recall', 'Rebuilt the memory graph after the reboot.'],
+    notes: ['Read the margins', 'Found every field note on the six floors.'],
     curator: ['Who will stop and look', 'Hung every poster right the first time.'],
     film: ['Film is for evidence', 'Finished the Foundry with zero mistakes.'],
     onair: ['Never left the air', 'Finished the show with zero mistakes.'],
@@ -290,7 +294,7 @@ const zhTw: Strings = {
   
   
   
-  briefJobLabel: '這一班你要做的事',
+  briefFacts: '背後真實的工作',
   
   briefSkip: '直接看案例檔案',
   routed: '已送達', 
@@ -335,7 +339,9 @@ const zhTw: Strings = {
   
   
   readCase: '看完整案例', 
-  noGpu: '這個瀏覽器畫不出這個遊戲。',
+  stepOf: '步驟 {a} / {b}', bossTag: '事情不對勁', hidden: '？？？', hiddenLine: '會有事情出錯。一定會。', howTitle: '玩法', howButton: '這一層怎麼玩', mistakeLabel: '什麼算失誤', doneLabel: '怎樣算完成', minutes: '大約 {n} 分鐘', nextUp: '下一層：{f}。',
+  note: '現場筆記', noteRead: '再讀一次', noteOf: '現場筆記 {a} / {b}', notesLabel: '找到的現場筆記',
+  noGpu: '這個瀏覽器畫不出這個遊戲。', sensLabel: '鏡頭靈敏度',
   briefHead: '{f} · 任務簡報', start: '開始', mistakes: '失誤', handsFullPut: '先把手上的東西放好。',
   filedHead: '案例檔案。想玩這一層，隨時可以回來。', doneClean: '通過，一次失誤都沒有。', doneOk: '通過，撐住了。',
   mapLabelFiled: '這一層對應的真實工作', contractsHere: '這一層在講的契約', contractsAdded: '已收進你的契約活頁夾',
@@ -350,7 +356,6 @@ const zhTw: Strings = {
       ['我的角色', '專案發起人、系統設計、Agent 維運、自己刻底層架構'],
       ['要解決的問題', '每次換工具或重開，都要重新解釋專案狀態；agent 也常常不照工作流規則走。'],
     ],
-    job: '把 Discord 進來的 10 個請求送到對的地方：MEMORY、MODEL 或 TOOLS；違反規則的，送到 GUARD 擋下來。然後，機器會重開。',
     start: ['這是 OpenClaw，我自己每天用來工作的系統。送出去之前，先讀清楚內容。', '有些請求根本不該執行，那些就送到 GUARD。'],
     end: '新的 session，同樣的狀態。沒有人需要重講一次。',
     real: '在 OpenClaw 裡',
@@ -388,6 +393,7 @@ const zhTw: Strings = {
     clean: ['零失誤', '一整班沒有送錯任何請求。'],
     fast: ['三分鐘內', '三分鐘內完成部署艙的一整班。'],
     fog: ['可靠召回', '重開機之後，把記憶圖譜重建起來。'],
+    notes: ['連頁邊都讀了', '找到六層樓裡所有的現場筆記。'],
     curator: ['誰會停下來看', '每張海報都一次掛對。'],
     film: ['底片只拍證據', '零失誤完成原型鑄造廠。'],
     onair: ['沒有斷過訊', '零失誤完成整場直播。'],

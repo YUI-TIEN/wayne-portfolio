@@ -3,7 +3,7 @@ import { CANVAS_STENCIL, CANVAS_TYPE, Sparks, lambert, marker, paintPanel, wrapT
 import type { Floor, Game } from '../game'
 import type { Lang } from '../i18n'
 import { Mission, type MissionCopy } from './mission'
-import { exitLift } from './common'
+import { exitLift, fieldNotes } from './common'
 
 // L1 · Foundry — AI Product Demo Flow. An idea moves through four stages.
 // At each stage three machines claim DONE from the front; only one is really
@@ -36,7 +36,6 @@ const COPY: Record<Lang, Copy> = {
         ['My role', 'Product builder: information architecture, UX flow, visual polish, demo script'],
         ['The problem', 'Vague ideas had to become a concrete MVP fast. Agents kept reporting "done" for work nobody had run.'],
       ],
-      job: 'Move one idea through four stages: Idea, Prototype, POC, Demo. At each stage three machines say DONE, and only one is telling the truth. Walk around the back, photograph the evidence, then accept the part from the front.',
       start: ['Every one of these machines will tell you it is finished. Do not take its word for it. Go and look behind it.'],
       end: 'That is why a vague idea can become a demo the same day. Nothing unverified gets carried forward.',
       real: 'In the project',
@@ -78,7 +77,6 @@ const COPY: Record<Lang, Copy> = {
         ['我的角色', '產品執行：資訊架構、UX 流程、視覺打磨、Demo 腳本'],
         ['要解決的問題', '模糊的想法要很快變成具體的 MVP，但 AI 常常沒真的跑過，就回報「做完了」。'],
       ],
-      job: '把一個想法推過四個階段：想法、Prototype、POC、Demo。每一階段有三台機器都說自己 DONE，只有一台是真的。繞到背面，拍下證據，再回正面收件。',
       start: ['這裡每一台機器都會跟你說它做完了。不要聽它講，繞到後面去看。'],
       end: '所以模糊的想法才有辦法當天變成 demo：沒驗證過的東西，一步都不往下帶。',
       real: '在專案裡',
@@ -287,11 +285,13 @@ export function createFoundry(g: Game): Floor {
     screens.forEach((s) => s.redraw())
   }
   exitLift(g, 0, 10.9, Math.PI)
+  fieldNotes(g, 'l1', [[-6.8, 8.6], [2.6, -2.4], [-2.6, -12.4]])
   kit.shadowsOn()
   const guide = marker(kit.scene)
 
   const mission = new Mission(g, 'l1', c.mission, {
     begin: () => { g.ui.viewfinder(true) },
+    step: () => stage === STAGES ? 2 : machines.some((x) => x.stage === stage && x.shot) ? 1 : 0,
     clear: () => { g.ui.viewfinder(false); boss.on = false },
     achs: ['film'],
     stats: () => [[`${stage}/${STAGES}`, c.stages[STAGES - 1]]],
@@ -303,6 +303,7 @@ export function createFoundry(g: Game): Floor {
     enter: () => mission.briefing(),
     skip: () => mission.finish(true),
     skippable: () => mission.running,
+    help: () => mission.help(),
     objective() {
       if (!mission.running) return t.doneObj
       if (stage === STAGES) return c.objBoss

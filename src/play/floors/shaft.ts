@@ -4,7 +4,7 @@ import { Carry } from '../engine/carry'
 import type { Floor, Game } from '../game'
 import type { Lang } from '../i18n'
 import { Mission, type MissionCopy } from './mission'
-import { derange, exitLift, shuffle } from './common'
+import { derange, exitLift, shuffle, fieldNotes } from './common'
 
 // L3 · Lift Shaft — Local Voice Infrastructure Migration. Seven voice lines
 // hang from a cloud platform above a running cost meter.
@@ -44,7 +44,6 @@ const COPY: Record<Lang, Copy> = {
         ['The problem', 'Seven character voices ran on cloud TTS. Good quality, but it cost about NT$90,000 a month and could only speak Chinese.'],
         ['The catch', 'Everything downstream still depended on the old API contract.'],
       ],
-      job: 'First decide how to choose a model. Then bring seven voice lines down from the cloud, one at a time, into the ports the old contract expects. Watch the meter fall.',
       start: ['Look up. Seven voices, and every second they hang there costs money.', 'Dozens of open-source models could replace them. Before you move anything, decide how to compare them.'],
       end: 'Seven lines down, the meter at zero, and nothing above us noticed.',
       real: 'In the migration',
@@ -83,7 +82,6 @@ const COPY: Record<Lang, Copy> = {
         ['要解決的問題', '七個角色的聲線都掛在雲端 TTS。品質不錯，但一個月大約九萬台幣，而且只能講中文。'],
         ['難的地方', '下游一整串東西，都還依賴舊的 API 合約。'],
       ],
-      job: '先決定要怎麼挑模型。接著把七條聲線從雲端一條一條搬下來，接到舊合約認得的 port。看著計費表往下掉。',
       start: ['抬頭看。七條聲線，掛在那裡的每一秒都在花錢。', '有幾十個開源模型可以取代它們。搬之前，先決定要怎麼比。'],
       end: '七條都下來了，計費表歸零，上層完全沒有感覺。',
       real: '在這次遷移裡',
@@ -340,11 +338,13 @@ export function createShaft(g: Game): Floor {
   kit.spot({ x: 4, y: 7, z: -1.5 }, { x: 8.4, y: 0.8, z: -1.5 }, 13, 0.8)
   const dust = kit.dust({ x0: -8, x1: 8, y0: 1, y1: 14, z0: -6, z1: 8 }, 150)
   exitLift(g, 2.6, 8.9, Math.PI)
+  fieldNotes(g, 'l3', [[-8.0, 2.0], [5.4, 7.8], [-2.2, 7.8]])
   kit.shadowsOn()
   const guide = marker(kit.scene)
 
   const mission = new Mission(g, 'l3', c.mission, {
     begin: () => {},
+    step: () => stage !== 'move' ? 0 : drifted ? 2 : 1,
     clear: () => release(),
     achs: ['zero'],
     stats: () => [[`${moved}/${LINES}`, c.voice]],
@@ -357,6 +357,7 @@ export function createShaft(g: Game): Floor {
     enter: () => mission.briefing(),
     skip: () => mission.finish(true),
     skippable: () => mission.running,
+    help: () => mission.help(),
     objective() {
       if (!mission.running) return t.doneObj
       if (stage === 'pipe') return c.objPipe

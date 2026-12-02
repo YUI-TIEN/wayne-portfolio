@@ -15,14 +15,22 @@ export class Input {
   readonly keys: Record<string, boolean> = {}
   stick = { x: 0, y: 0 }
   active = false
+  /** Look speed multiplier, from the menu. Applies to mouse and touch. */
+  sensitivity = 1
   private jumpQueued = false
   /** Ctrl toggles crouch rather than holding it: Ctrl+W would close the tab, and pages cannot block that. */
   crouchToggle = false
   private lookX = 0
   private lookY = 0
   private locked = false
+  /** The game wants the mouse right now (false while a page with buttons is open). */
+  private wanted = false
+  /** This browser has granted the lock before, so a refusal is only ever temporary. */
+  private everLocked = false
+  private refusals = 0
+  private retry = 0
+  /** No pointer lock here at all (embedded frames, some app views): drag to look instead. */
   private lockFailed = false
-  private lockRefusals = 0
   private drag: { x: number; y: number; moved: number } | null = null
   private readonly canvas: HTMLCanvasElement
   private readonly hooks: InputHooks
@@ -65,38 +73,49 @@ export class Input {
   }
 
   /**
-   * Ask for pointer lock. Browsers refuse it without a fresh click (Esc is not
-   * a user gesture), so a refusal is usually temporary: the next click on the
-   * canvas retries. Only repeated refusals switch to drag-to-look for good.
+   * Take the mouse. Chrome refuses for about 1.25 s after the player leaves the
+   * lock with Esc, and whenever there is no recent click or key press. Neither
+   * is a failure: keep asking while the gesture lasts, and let the next click
+   * or key press start over.
    */
   lock() {
-    if (this.lockFailed || !this.canvas.requestPointerLock) { this.lockFailed = true; return }
-    // Without a fresh gesture (e.g. a menu closed with Esc) the request is bound
-    // to be refused; skip it and let the "click the view" hint do the asking.
+    if (this.isTouch || this.lockFailed) return
+    if (!this.canvas.requestPointerLock) { this.lockFailed = true; return }
+    this.wanted = true
+    this.request()
+  }
+
+  private request() {
+    clearTimeout(this.retry)
+    if (!this.wanted || this.locked) return
     const ua = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation
     if (ua && !ua.isActive) return
     try {
       const r = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined
-      // Refusals are counted once, in the pointerlockerror listener.
+      // Refusals are handled once, in the pointerlockerror listener.
       if (r && typeof r.catch === 'function') r.catch(() => {})
-    } catch { /* counted by pointerlockerror */ }
+    } catch { /* handled by pointerlockerror */ }
   }
 
   /** True when the player has to click the view to get mouse-look back. */
   get needsClick() { return !this.isTouch && !this.lockFailed && !this.locked }
 
   unlock() {
+    this.wanted = false
+    clearTimeout(this.retry)
     if (document.pointerLockElement) document.exitPointerLock()
   }
 
   private look(dx: number, dy: number, s: number) {
-    this.lookX += dx * s; this.lookY += dy * s
+    this.lookX += dx * s * this.sensitivity; this.lookY += dy * s * this.sensitivity
   }
 
   private bindKeys() {
     addEventListener('keydown', (e) => {
       this.keys[e.code] = true
       if (!this.active) return
+      // Walking on after closing a page with Esc takes the mouse back by itself.
+      if (!this.locked && !e.repeat && e.code !== 'Escape' && e.code !== 'KeyM') this.lock()
       if (e.code === 'KeyE' && !e.repeat) this.hooks.use()
       if (!e.repeat) this.hooks.key(e.code)
       if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) this.jumpQueued = true }
@@ -111,10 +130,19 @@ export class Input {
   private bindMouse() {
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.canvas
-      if (this.locked) this.lockRefusals = 0
+      if (this.locked) {
+        this.everLocked = true; this.refusals = 0; this.drag = null
+        // Granted late, after a page opened: the player needs the cursor there.
+        if (!this.wanted) { document.exitPointerLock(); return }
+      }
       if (!this.locked && this.active) this.hooks.unlocked()
     })
-    document.addEventListener('pointerlockerror', () => { if (++this.lockRefusals >= 3) this.lockFailed = true })
+    document.addEventListener('pointerlockerror', () => {
+      // Five seconds of nothing but refusals, and never once granted: it is not coming.
+      if (!this.everLocked && ++this.refusals >= 20) { this.lockFailed = true; return }
+      clearTimeout(this.retry)
+      this.retry = window.setTimeout(() => this.request(), 250)
+    })
     document.addEventListener('mousemove', (e) => {
       if (!this.active) return
       if (this.locked) this.look(e.movementX, e.movementY, 0.0022)

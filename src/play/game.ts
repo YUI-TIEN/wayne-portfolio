@@ -3,7 +3,7 @@ import { DitherRenderer, PALETTES, type Grain, type RenderStyle } from './engine
 import { Kit, type Bounds, type Target } from './engine/kit'
 import { Input } from './engine/input'
 import { Player } from './engine/player'
-import { Sfx } from './engine/audio'
+import { Sfx, pauseAudio } from './engine/audio'
 import { Music, type Theme } from './engine/music'
 import { writeSave, type SaveData } from './engine/save'
 import { UI, h, button } from './ui'
@@ -26,6 +26,8 @@ export interface Floor {
   /** Jump straight to the floor's case file. `skippable` says whether that makes sense right now. */
   skip?(): void
   skippable?(): boolean
+  /** Show the rules of this floor again (menu). */
+  help?(): void
   /** Use pressed with nothing under the crosshair. */
   useAir?(): void
   /** Other keys while playing (digits as shortcuts). */
@@ -65,6 +67,8 @@ export class Game {
   private fade = 0
   private fadeTo = 0
   private last = performance.now()
+  /** Slow-machine detector: seconds watched, frames in them, and how often it came out slow. */
+  private watch = { t: 0, n: 0, slow: 0 }
 
   constructor(canvas: HTMLCanvasElement, lang: Lang, save: SaveData, factories: Record<string, FloorFactory>) {
     this.lang = lang
@@ -85,8 +89,11 @@ export class Game {
       key: (code) => { if (this.mode === 'play') this.floor?.key?.(code) },
       unlocked: () => { if (this.mode === 'play') this.menu() },
     })
+    this.input.sensitivity = save.sens ?? 1
     this.ray.far = 3.8
     addEventListener('resize', () => this.dr.resize())
+    // Another tab in front: frames stop by themselves, sound has to be told.
+    document.addEventListener('visibilitychange', () => pauseAudio(document.hidden))
     // Capture phase, so closing a window with Esc runs before (and stops) the
     // input handler that would treat the same Esc as "open the menu".
     addEventListener('keydown', (e) => this.onKey(e), { capture: true })
@@ -173,6 +180,7 @@ export class Game {
     this.ui.stats([]); this.ui.steps(null); this.ui.hand(null); this.ui.skipButton(false)
     // Radio lines are about the floor they were said on; don't carry them across.
     this.ui.clearRadio()
+    this.ui.step(); this.ui.hideStepCard()
     this.ui.objective(f.objective())
     this.music.setTheme(f.music ?? 'silent')
     this.fadeTo = 0
@@ -254,6 +262,12 @@ export class Game {
         grainSeg.append(b)
         return b
       })
+      const sens = h('input', { type: 'range', id: 'sens', min: '0.2', max: '3', step: '0.1', value: String(this.input.sensitivity), 'aria-label': t.sensLabel }) as HTMLInputElement
+      const sensOut = h('output', { for: 'sens' }, this.input.sensitivity.toFixed(1) + '×')
+      sens.addEventListener('input', () => {
+        this.input.sensitivity = this.save.sens = Number(sens.value); this.persist()
+        sensOut.textContent = this.input.sensitivity.toFixed(1) + '×'
+      })
       const styleSeg = h('span', { class: 'seg' })
       const styles: RenderStyle[] = ['etch', 'dots']
       const styleBtns = styles.map((s) => {
@@ -271,11 +285,13 @@ export class Game {
         h('p', {}, t.pausedBody),
         h('div', { class: 'actions' },
           button(t.resume, () => this.resume(), 'primary'),
+          this.floor?.help && this.floor.skippable?.() ? button(t.howButton, () => this.floor?.help?.()) : null,
           this.floor?.skippable?.() ? button(t.skipToFile, () => this.floor?.skip?.()) : null,
           this.floor?.id !== 'lobby' ? button(t.backToLobby, () => this.leaveTo('lobby')) : null,
         ),
         h('div', { class: 'settings' },
           h('span', { class: 'label' }, t.language), langSeg,
+          h('span', { class: 'label' }, t.sensLabel), h('span', { class: 'slider' }, sens, sensOut),
           h('span', { class: 'label' }, t.styleLabel), styleSeg,
           h('span', { class: 'label' }, t.grainLabel), grainSeg,
           h('span', { class: 'label' }, t.musicLabel), music,
@@ -320,7 +336,22 @@ export class Game {
     requestAnimationFrame(loop)
   }
 
+  /**
+   * Under about 32 fps for three windows in a row, drop one quality level. Only while
+   * playing, and only if the player has not picked a grain themselves.
+   */
+  private keepUp(raw: number) {
+    const w = this.watch
+    if (this.mode !== 'play' || this.save.grain || raw > 0.5) { w.t = w.n = w.slow = 0; return }
+    w.t += raw; w.n++
+    if (w.t < 1.5) return
+    w.slow = w.n / w.t < 32 ? w.slow + 1 : 0
+    w.t = w.n = 0
+    if (w.slow >= 3) { w.slow = 0; this.dr.degrade() }
+  }
+
   private frame(now: number) {
+    this.keepUp((now - this.last) / 1000)
     const dt = Math.min(0.05, (now - this.last) / 1000)
     this.last = now
     const time = now / 1000
@@ -336,6 +367,7 @@ export class Game {
       this.player.pos.set(Math.sin(time * 0.1) * 2.2, 1.6, f.spawn[1] + 0.5 + Math.cos(time * 0.13) * 1.2)
     }
     f.update(dt, time, this.mode === 'play')
+    for (const tick of this.kit.tickers) tick(dt, time)
     this.player.apply(dt)
 
     if (this.mode === 'play') {
@@ -353,6 +385,7 @@ export class Game {
     this.fade += (this.fadeTo - this.fade) * Math.min(1, dt * 9)
     this.fx.flash = Math.max(0, this.fx.flash - dt)
     this.fx.noise = Math.max(0, this.fx.noise - dt * 1.6)
+    this.kit.shadowTurn(this.dr.level ? 1 : 2)
     this.dr.render(this.kit.scene, { invert: this.fx.flash > 0 ? 1 : 0, noise: this.fx.noise, time, fade: this.fade })
   }
 

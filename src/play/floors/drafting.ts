@@ -5,7 +5,7 @@ import type { Floor, Game } from '../game'
 import { h, button } from '../ui'
 import type { Lang } from '../i18n'
 import { Mission, type MissionCopy } from './mission'
-import { derange, exitLift } from './common'
+import { derange, exitLift, fieldNotes } from './common'
 
 // Roof · Drafting Room — the design years (2021–2025) and the tutorial floor.
 // Pick up a real poster, turn it over to read who it was for, and hang it in
@@ -39,7 +39,6 @@ const COPY: Record<Lang, Copy> = {
         ['My role', 'Visual designer for almost every event my department ran'],
         ['The question', 'Every poster answers one thing first: who will stop and look?'],
       ],
-      job: 'Four posters are waiting on their easels. Pick one up, turn it over to see who it was made for, and hang it in front of those people. This floor is also where you learn the controls.',
       start: ['Pick up a poster. Then use it on thin air to turn it over; the back says who it was for.'],
       end: 'Same method ever since. First work out who is looking, then what they need to see.',
       real: 'In my work',
@@ -76,7 +75,6 @@ const COPY: Record<Lang, Copy> = {
         ['我的角色', '包下系上幾乎所有活動的視覺設計'],
         ['要回答的事', '每張海報先回答一件事：誰會停下來看？'],
       ],
-      job: '畫架上有四張海報。拿起一張，翻到背面看它是做給誰的，再掛到那群人面前。這一層也是讓你熟悉操作的地方。',
       start: ['拿起一張海報，對著空的地方按使用，就能翻面。背面寫著它是做給誰看的。'],
       end: '方法一直沒變：先弄清楚誰在看，再決定要讓他看懂什麼。',
       real: '在我的工作裡',
@@ -220,10 +218,12 @@ export function createDrafting(g: Game): Floor {
       },
     }).position.set(x, 2.1, -6.5)
   })
+  fieldNotes(g, 'roof', [[-6.1, 2.6], [6.1, 2.6], [3.2, -4.6]])
   kit.shadowsOn()
 
   const mission = new Mission(g, 'roof', c.mission, {
     begin: () => {},
+    step: () => !carry.held ? 0 : sawBack ? 2 : 1,
     clear: () => carry.giveBack(),
     achs: ['curator'],
     cleared: () => { if (mission.miss === 0) g.unlock('curator') },
@@ -234,6 +234,7 @@ export function createDrafting(g: Game): Floor {
     enter: () => mission.briefing(),
     skip: () => mission.finish(true),
     skippable: () => mission.running,
+    help: () => mission.help(),
     useAir() {
       const it = carry.held
       if (!it) return
