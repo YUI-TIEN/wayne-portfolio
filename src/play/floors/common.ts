@@ -23,8 +23,11 @@ export function exitLift(g: Game, x: number, z: number, yaw: number) {
   return lift
 }
 
-/** Optional reading: slips of paper left around a floor. Reading one pauses the floor. */
-export function fieldNotes(g: Game, id: FloorId, spots: [x: number, z: number][]) {
+/**
+ * Optional reading: slips of paper left around a floor. Reading one pauses the floor.
+ * While `busy` (a full hand, a boss) a click belongs to the fight and never opens one.
+ */
+export function fieldNotes(g: Game, id: FloorId, spots: [x: number, z: number][], busy = () => false) {
   const { kit, t } = g
   GUIDE[g.lang][id].notes.forEach(([title, body], i) => {
     const key = `${id}-${i}`, [x, z] = spots[i]
@@ -40,8 +43,9 @@ export function fieldNotes(g: Game, id: FloorId, spots: [x: number, z: number][]
     }
     kit.collide(x, z, 0.3, 0.3)
     kit.hitbox(0.7, 1.1, 0.7, {
-      label: () => `[${g.verb}] ${read() ? t.noteRead : t.note}`, peek: () => read() ? title : '',
+      label: () => busy() ? t.note : `[${g.verb}] ${read() ? t.noteRead : t.note}`, peek: () => read() ? title : '',
       use: () => {
+        if (busy()) return
         if (!read()) {
           g.save.notes.push(key); g.persist(); g.sfx.pick()
           if (MAIN_FLOORS.every((f) => g.save.notes.filter((n) => n.startsWith(f + '-')).length === NOTES_PER_FLOOR)) g.unlock('notes')

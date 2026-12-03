@@ -200,7 +200,7 @@ export class UI {
     const key = list.map((o) => `${o.id}${o.here ? 'h' : ''}${o.busy ? 'b' : ''}${o.marks.filter((m) => m.done).length}${o.calm ? o.text : ''}`).join()
     if (key !== this.orderKey) {
       this.orderKey = key
-      el.replaceChildren(...list.map((o) => h('div', { class: `order${o.here ? ' here' : ''}${o.busy ? ' busy' : ''}` },
+      el.replaceChildren(...list.map((o) => h('div', { class: `order${o.here ? ' here' : ''}${o.busy ? ' busy' : ''}${o.calm ? ' calm' : ''}` },
         h('b', {}, ...o.marks.map((m) => h('i', m.done ? { class: 'done' } : {}, m.g))), h('span', {}, o.text), h('u', {}))))
     }
     list.forEach((o, i) => {

@@ -640,7 +640,7 @@ export function createField(g: Game): Floor {
         g.ui.orders([
           { id: 1, text: `${c.pack} ${weight()}/${CAP}`, marks: [{ g: '◆', done: false }], left: weight() / CAP, here: false, busy: false, calm: true },
           { id: 2, text: c.noise, marks: [{ g: '◉', done: false }], left: level, here: level > 0.6, busy: false, calm: true },
-          { id: 3, text: `${String(hh).padStart(2, '0')}:${String(Math.floor(mins % 60 / 10) * 10).padStart(2, '0')} → 06:00`, marks: [{ g: '◔', done: false }], left: left / NIGHT, here: false, busy: false, calm: left / NIGHT > 0.2 },
+          { id: 3, text: `${String(hh).padStart(2, '0')}:${String(Math.floor(mins % 60 / 10) * 10).padStart(2, '0')}/06:00`, marks: [{ g: '◔', done: false }], left: left / NIGHT, here: false, busy: false, calm: left / NIGHT > 0.2 },
         ])
         if (glove.held) reading = 0
         else if (reading > 0) { reading -= dt; if (reading <= 0) g.ui.hand(null) }

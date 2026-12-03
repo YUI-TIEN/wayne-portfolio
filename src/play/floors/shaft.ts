@@ -241,7 +241,7 @@ export function createShaft(g: Game): Floor {
 
   const dust = kit.dust({ x0: -8, x1: 8, y0: 1, y1: TOP, z0: -7, z1: 8 }, 260)
   exitLift(g, 0, 8.9, Math.PI)
-  fieldNotes(g, 'l3', [[-7.6, -6.6], [7.6, -6.6], [-7.4, 7.6]])
+  fieldNotes(g, 'l3', [[-7.6, -6.6], [7.6, -6.6], [-7.4, 7.6]], () => !!glove.held)
   kit.shadowsOn()
   const guide = marker(kit.scene)
   const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })); rope.visible = false; rope.frustumCulled = false; kit.scene.add(rope)

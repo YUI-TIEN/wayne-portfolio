@@ -61,8 +61,6 @@ export class Kit {
   readonly colliders: AABB[] = []
   readonly interact: THREE.Object3D[] = []
   readonly platforms: Platform[] = []
-  /** Places a held thing can be thrown into. `name()` is null while that makes no sense. */
-  readonly throws: { pos: THREE.Vector3; name: () => string | null; use: () => void }[] = []
   /** Small self-running props; the game calls these every frame. */
   readonly tickers: ((dt: number, time: number) => void)[] = []
   readonly mat = {
