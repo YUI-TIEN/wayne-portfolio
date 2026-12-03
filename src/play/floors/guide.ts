@@ -30,14 +30,14 @@ export interface Guide {
 
 const en: Record<FloorId, Guide> = {
   roof: {
-    par: 100,
+    par: 60,
     why: 'Nobody owes a poster a second look.',
     steps: [
-      { name: 'Pick up', how: 'Take a poster off its easel.', hint: 'Walk up to any easel until the corners close in on the poster, then click.' },
-      { name: 'Turn it over', how: 'Aim at nothing and use it. The back says who it was for.', hint: 'Look at empty floor or sky, away from the frames, and click. The poster turns round.' },
-      { name: 'Hang it', how: 'Use the frame of the people it was made for. Four posters, four frames.', hint: 'Each frame on the far wall names an audience. Match it with what the back of the poster says.' },
+      { name: 'Catch', how: 'Aim at a poster in the air and click. The glove pulls it in.', hint: 'The big pictures are the posters. White sheets with a few lines are only drafts.' },
+      { name: 'Throw', how: 'The card says who it was made for. Aim at that frame and click again.', hint: 'Each frame names an audience. Match it with the card at the bottom of the screen.' },
+      { name: 'The wall moves', how: 'The wind has the frames now. Throw when the right one comes past.', hint: 'Let the right frame come towards the middle, keep the crosshair on it, then click.' },
     ],
-    mistake: 'Hanging a poster in front of people who would walk past it.', done: 'All four posters hang in the right frame.', minutes: '2',
+    mistake: 'A poster in front of people who walk past it.', done: 'All four posters hang, and all four crowds have stopped.', minutes: '1 to 2',
     result: ['Four posters, four crowds, and every one of them stopped.', 'One wall had to be rehung before the doors opened. Nobody noticed but you.', 'You learned each audience by losing it first. That is one way to learn it.'],
     notes: [
       ['Two versions', 'The Fool had a dark poster drawn entirely in line on black, and a light one where only the title and the sun carry colour. Same parts, different weight.'],
@@ -154,14 +154,14 @@ const en: Record<FloorId, Guide> = {
 
 const zh: Record<FloorId, Guide> = {
   roof: {
-    par: 100,
+    par: 60,
     why: '沒有人欠一張海報第二眼。',
     steps: [
-      { name: '拿起海報', how: '從畫架上拿下一張。', hint: '走近任何一個畫架，準星的四個角收起來時按一下。' },
-      { name: '翻到背面', how: '對著空的地方按使用，背面寫著它是做給誰的。', hint: '看向空的地板或天空，不要對著畫框，按一下就會翻面。' },
-      { name: '掛到對的地方', how: '對著畫框使用。四張海報，四群人。', hint: '遠處牆上每個畫框都寫著一群觀眾，跟海報背面寫的對起來就是了。' },
+      { name: '抓住', how: '瞄準空中的海報點一下，手套會把它吸過來。', hint: '有完整圖案的大張才是海報，只畫了幾條線的白紙是草稿。' },
+      { name: '丟出去', how: '卡片寫著它是做給誰的。瞄準那群人的畫框，再點一下。', hint: '每個畫框上面都寫著一群觀眾，跟畫面下方的卡片對起來。' },
+      { name: '牆在動', how: '風把畫框也吹動了。等對的那個經過再丟。', hint: '等對的畫框滑到中間，準星跟著它，再點下去。' },
     ],
-    mistake: '把海報掛在會直接走過去的人面前。', done: '四張海報都掛進對的畫框。', minutes: '2',
+    mistake: '海報掛到會直接走過去的人面前。', done: '四張海報都掛好，四群人都停下來了。', minutes: '1 到 2',
     result: ['四張海報、四群人，每一群都停下來了。', '開門前有一面牆重掛過，除了你沒人發現。', '每群觀眾你都先失去過一次，才認識他們。這也是一種學法。'],
     notes: [
       ['兩個版本', '「愚者」有兩張海報：深色版全部用線條畫在黑底上，淺色版只讓標題和太陽跳色。同一套元素，輕重不同。'],

@@ -105,6 +105,7 @@ export class Sfx {
   scream() { this.noise(0.7, 0.4, 900, 2600, 3); this.tone(440, 0.6, 'sawtooth', 0.12, 380); this.tone(466, 0.6, 'sawtooth', 0.12, 300) }
   drip() { this.tone(1300 + Math.random() * 500, 0.05, 'sine', 0.05, 500) }
   thunder() { this.noise(2.4, 0.5, 180, 50, 0.4, 'lowpass'); this.tone(45, 1.4, 'sine', 0.2, -15) }
+  wind(v = 1) { this.noise(2.6, 0.16 * v, 260, 620, 0.7); this.noise(1.9, 0.1 * v, 900, 400, 2) }
   tick() { this.tone(1500, 0.02, 'square', 0.03) }
   glass() { for (let i = 0; i < 5; i++) this.tone(1700 + Math.random() * 2200, 0.12, 'triangle', 0.04, -200, i * 0.03) }
   toss() { this.tone(300, 0.16, 'triangle', 0.07, 420) }
