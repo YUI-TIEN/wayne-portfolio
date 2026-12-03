@@ -272,7 +272,7 @@ const solve = {
         return from.get(k(a))
       }
       const S = window.S ??= { t: 0, x: 0, z: 0, n: 0 }
-      const stop = () => { B.hold('KeyW', false); B.hold('ControlLeft', false); B.hold('ShiftLeft', false) }
+      const stop = () => { B.hold('KeyW', false); B.hold('KeyC', false); B.hold('ShiftLeft', false) }
       if (f.dawn) return stop()
       const ed = Math.hypot(f.ear.x - me.x, f.ear.z - me.z)
       if (f.guess && f.guess.see && Math.hypot(f.guess.x - me.x, f.guess.z - me.z) < 9 && (S.g = (S.g ?? 0) + 1) === 50) B.snap = 'l5-guess'
@@ -286,10 +286,10 @@ const solve = {
       // Keep out of the way of the one that listens.
       if (ed < (f.ear.hunt ? 8 : 4.5) && me.z < -1) {
         const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [col(me.x) + a, row(me.z) + b]).filter((n) => open(...n)).sort((a, b) => Math.hypot(cx(b[0]) - f.ear.x, cz(b[1]) - f.ear.z) - Math.hypot(cx(a[0]) - f.ear.x, cz(a[1]) - f.ear.z))
-        B.hold('ControlLeft', !f.ear.hunt); B.hold('ShiftLeft', !!f.ear.hunt); B.hold('KeyW', true)
+        B.hold('KeyC', !f.ear.hunt); B.hold('ShiftLeft', !!f.ear.hunt); B.hold('KeyW', true)
         if (opts[0]) return B.look(cx(opts[0][0]), 1.4, cz(opts[0][1]))
       }
-      B.hold('ShiftLeft', false); B.hold('ControlLeft', ed < 9 && me.z < -1)
+      B.hold('ShiftLeft', false); B.hold('KeyC', ed < 9 && me.z < -1)
       if (d(goal) < 2.6) { B.hold('KeyW', d(goal) > 1.7); return B.look(goal.x, goal.y, goal.z, true) }
       const n = path(goal.x, goal.z)
       B.hold('KeyW', true)
@@ -302,12 +302,16 @@ const solve = {
     await page.evaluate(() => { window.stack.player.place(0, 14, 0) }); await sleep(2600); await shot('l5-end')
   },
   async ws() {
-    for (const k of zh ? ['桌機', '手機', 'EN', '中', '日', '한'] : ['Desktop', 'Mobile', 'EN', '中', '日', '한']) await use((zh ? '範圍: ' : 'Scope: ') + k)
-    await shot('ws-scope')
-    for (const [head, want] of zh ? [['字級', '中'], ['內距', '一般']] : [['Label size', 'Medium'], ['Padding', 'Normal']]) {
-      for (let i = 0; i < 4; i++) { if (await page.evaluate((a, b) => window.stack.kit.interact.some((m) => window.T.label(m).includes(a) && window.T.peek(m) === b), head, want)) break; await use((zh ? '轉動: ' : 'Turn: ') + head) }
+    for (let k = 0; k < 4; k++) {
+      await page.evaluate(() => { const g = window.stack, s = JSON.parse(g.floor.answers.spot); g.player.place(s.eye.x * 0.3, s.eye.z * 0.3 + 1, s.yaw + 0.5) }); await sleep(500); await shot('ws-off' + k)
+      // Walk the last stretch in: the spot has to be reachable and the eye height possible.
+      const low = await page.evaluate(() => { const g = window.stack, s = JSON.parse(g.floor.answers.spot), up = s.eye.y > 2; g.player.place(s.eye.x, s.eye.z, s.yaw); g.player.pitch = s.pitch; if (up) { g.player.y = 1.6; g.player.grounded = false } return s.eye.y < 1.2 })
+      if (low) await page.keyboard.down('KeyC')
+      await until(() => JSON.parse(window.stack.floor.answers.spot).aligned, 'page ' + k + ' to line up', 4000); await sleep(400); await shot('ws-on' + k)
+      await page.keyboard.press('KeyE'); if (low) await page.keyboard.up('KeyC')
+      await until((n) => JSON.parse(window.stack.floor.answers.spot).at === n, 'page ' + k + ' to be signed off', 6000, k + 1)
     }
-    await use(zh ? '\\] 上線' : '\\] Ship'); await settle(); await shot('ws-options')
+    await page.evaluate(() => window.stack.player.place(0, 2, 0)); await sleep(500); await shot('ws-options')
     await use(zh ? '選擇: 點陣' : 'Choose: Dot field')
   },
 }
