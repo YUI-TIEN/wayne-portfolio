@@ -106,6 +106,10 @@ export class Sfx {
   drip() { this.tone(1300 + Math.random() * 500, 0.05, 'sine', 0.05, 500) }
   thunder() { this.noise(2.4, 0.5, 180, 50, 0.4, 'lowpass'); this.tone(45, 1.4, 'sine', 0.2, -15) }
   wind(v = 1) { this.noise(2.6, 0.16 * v, 260, 620, 0.7); this.noise(1.9, 0.1 * v, 900, 400, 2) }
+  rain(v = 1) { this.noise(2.2, 0.09 * v, 2600, 2300, 0.4); this.noise(2.2, 0.06 * v, 700, 600, 0.5) }
+  hum() { this.tone(50, 2.4, 'triangle', 0.16); this.tone(100, 2.4, 'sawtooth', 0.02) }
+  /** Somebody very sure, talking fast in the next room. */
+  mutter() { for (let i = 0; i < 4; i++) this.tone(170 + Math.random() * 150, 0.06, 'sawtooth', 0.05, 30 - Math.random() * 60, i * 0.075) }
   tick() { this.tone(1500, 0.02, 'square', 0.03) }
   glass() { for (let i = 0; i < 5; i++) this.tone(1700 + Math.random() * 2200, 0.12, 'triangle', 0.04, -200, i * 0.03) }
   toss() { this.tone(300, 0.16, 'triangle', 0.07, 420) }

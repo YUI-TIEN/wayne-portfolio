@@ -121,7 +121,7 @@ async function toss(name) {
  * `think` runs each frame in the page and says where to look and whether to click.
  */
 const REACT = Number(arg('react', 0.28)), TURN = Number(arg('turn', 300))
-async function bot(think, ms, shots = []) {
+async function bot(think, ms, shots = [], end = () => false) {
   await page.evaluate((src, react, turn) => {
     const g = window.stack
     const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }))
@@ -158,8 +158,10 @@ async function bot(think, ms, shots = []) {
   try {
     while (Date.now() - t0 < ms) {
       const st = await page.evaluate(() => [window.stack.floor.skippable?.(), Math.round(document.querySelector('#statRow') ? 1 : 0)])
-      if (!st[0]) return
+      if (!st[0] || await page.evaluate(end)) return
       if (todo.length && (Date.now() - t0) / 1000 > todo[1]) { await shot(todo[0]); todo.splice(0, 2) }
+      const snap = await page.evaluate(() => { const s = window.B?.snap; if (s) window.B.snap = ''; return s })
+      if (snap) await shot(snap)
       await sleep(120)
     }
     throw new Error('the bot ran out of time ' + await page.evaluate(() => JSON.stringify({ p: window.stack.player.pos, y: window.stack.player.y, g: window.stack.player.grounded, v: window.stack.player.vel }) + window.stack.floor.answers?.field))
@@ -260,30 +262,44 @@ const solve = {
     }, 420000, ['l4-a', 12, 'l4-b', 50, 'l4-c', 95, 'l4-fog', 135])
   },
   async l5() {
-    const right = zh ? ['都能拿到現在的答案', '照他們自己的專家', '就能自己運作'] : ['returns the current answer', 'their own expert decides', 'from the written steps']
-    const people = zh ? ['夜班人員', '排程人員', '現場主管'] : ['Night shift', 'Planner', 'Site lead']
-    for (let i = 0; i < 3; i++) {
-      await use((zh ? '找他聊： ' : 'Talk to ') + people[i]); if (i === 0) { await sleep(300); await shot('l5-talk') }
-      await page.evaluate((a) => [...document.querySelectorAll('#sheetBody button')].find((b) => b.textContent.includes(a)).click(), right[i]); await sleep(150)
-    }
-    for (const [mod, slot] of zh ? [['專家核心', '判斷'], ['受治理的記憶', '記憶']] : [['Expert core', 'Judgement'], ['Governed memory', 'Memory']]) { await use((zh ? '拿取 · ' : 'Take · ') + mod); await use((zh ? '加到: ' : 'Add to: ') + slot); await settle() }
-    await use(zh ? '\\] 關掉實驗室燈' : '\\] Lab light'); await sleep(900); await shot('l5-dark')
-    const ours = zh ? ['登入過期', '錯的服務商', '同一筆紀錄'] : ['sign-in had expired', 'wrong provider', 'same record']
-    for (let i = 0; i < 6; i++) {
-      const lab = zh ? '拿取回報單' : 'Take report'
-      await until((a) => window.stack.kit.interact.some((m) => window.T.label(m).includes(a)), 'a report', 20000, lab)
-      await use(lab)
-      const text = await page.$eval('#handReq', (e) => e.textContent)
-      await toss((ours.some((k) => text.includes(k)) ? (zh ? '部署錯誤' : 'Our mistake') : (zh ? '模型極限' : 'Model limit'))); await settle()
-    }
-    for (const [x, z] of [[-10, 7.5], [-6, -6.2], [2.2, -7], [9.5, 6.5]]) {
-      const ok = await page.evaluate(([a, b]) => { const c = window.T.reach().find(([i, k]) => Math.hypot(i - a, k - b) < 0.9); if (c) window.stack.player.pos.set(c[0], 1.6, c[1]); return !!c }, [x, z])
-      if (!ok) throw new Error(`ring ${x},${z} unreachable`)
-      await frames(4)
-    }
-    await use(zh ? '拿起操作手冊' : 'Take the runbook'); await use((zh ? '交給: ' : 'Hand over to: ') + people[2])
-    await until(() => window.T.reach().some(([, z]) => z > 12.6), 'the gate to open', 20000)
-    await page.evaluate(() => { window.stack.player.pos.set(0, 1.6, 13) }); await frames()
+    await bot(() => {
+      const g = window.stack, B = window.B, f = JSON.parse(g.floor.answers.field), me = g.player.pos
+      const col = (x) => Math.round(x / 3) + 8, row = (z) => Math.floor(z / 3) + 15, cx = (c) => (c - 8) * 3, cz = (r) => (r - 14) * 3 - 1.5
+      const open = (c, r) => r > 14 ? r < 22 && c > 3 && c < 13 : f.grid[r]?.[c] === '.'
+      const path = (x, z) => {
+        const a = [col(me.x), row(me.z)], b = [col(x), row(z)], k = (q) => q[0] + q[1] * 100, from = new Map([[k(b), null]]), q = [b]
+        for (let i = 0; i < q.length && !from.has(k(a)); i++) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = [q[i][0] + dx, q[i][1] + dz]; if (open(...n) && !from.has(k(n))) { from.set(k(n), q[i]); q.push(n) } }
+        return from.get(k(a))
+      }
+      const S = window.S ??= { t: 0, x: 0, z: 0, n: 0 }
+      const stop = () => { B.hold('KeyW', false); B.hold('ControlLeft', false); B.hold('ShiftLeft', false) }
+      if (f.dawn) return stop()
+      const ed = Math.hypot(f.ear.x - me.x, f.ear.z - me.z)
+      if (f.guess && f.guess.see && Math.hypot(f.guess.x - me.x, f.guess.z - me.z) < 9 && (S.g = (S.g ?? 0) + 1) === 50) B.snap = 'l5-guess'
+      if (ed < 5 && !S.e && Math.abs(Math.atan2(Math.sin(Math.atan2(me.x - f.ear.x, me.z - f.ear.z) - g.player.yaw), Math.cos(Math.atan2(me.x - f.ear.x, me.z - f.ear.z) - g.player.yaw))) < 0.4) { S.e = 1; B.snap = 'l5-ear' }
+      if (f.guess && f.guess.see && Math.hypot(f.guess.x - me.x, f.guess.z - me.z) < 17 && !(f.ear.hunt && ed < 6)) { stop(); return B.look(f.guess.x, f.guess.y, f.guess.z) }
+      const d = (q) => Math.hypot(q.x - me.x, q.z - me.z)
+      const loot = f.goals.filter((q) => q.id !== 'fuse' && (f.power || !q.deep) && f.weight + q.w <= 4).sort((a, b) => d(a) - d(b))
+      const home = f.weight >= 3 || (f.weight && f.table + f.weight >= 6) || (!loot.length && f.weight)
+      const goal = f.table >= 5 ? f.bell : home ? f.hut : f.fuse === 'have' ? f.breaker : f.sacks[0] ?? (f.fuse === 'out' ? f.goals.find((q) => q.id === 'fuse') : loot[0])
+      if (!goal) return stop()
+      // Keep out of the way of the one that listens.
+      if (ed < (f.ear.hunt ? 8 : 4.5) && me.z < -1) {
+        const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [col(me.x) + a, row(me.z) + b]).filter((n) => open(...n)).sort((a, b) => Math.hypot(cx(b[0]) - f.ear.x, cz(b[1]) - f.ear.z) - Math.hypot(cx(a[0]) - f.ear.x, cz(a[1]) - f.ear.z))
+        B.hold('ControlLeft', !f.ear.hunt); B.hold('ShiftLeft', !!f.ear.hunt); B.hold('KeyW', true)
+        if (opts[0]) return B.look(cx(opts[0][0]), 1.4, cz(opts[0][1]))
+      }
+      B.hold('ShiftLeft', false); B.hold('ControlLeft', ed < 9 && me.z < -1)
+      if (d(goal) < 2.6) { B.hold('KeyW', d(goal) > 1.7); return B.look(goal.x, goal.y, goal.z, true) }
+      const n = path(goal.x, goal.z)
+      B.hold('KeyW', true)
+      if (!n || d(goal) < 3.4) return B.look(goal.x, 1.4, goal.z)
+      B.look(cx(n[0]), 1.4, n[1] > 14 ? cz(n[1]) : cz(n[1]))
+    }, Number(arg('limit', 540)) * 1000, ['l5-a', 1, 'l5-b', 5, 'l5-c', 9, 'l5-d', 14, 'l5-e', 20, 'l5-f', 28, 'l5-g', 40, 'l5-h', 55, 'l5-i', 70, 'l5-j', 85, 'l5-k', 100, 'l5-l', 120], () => JSON.parse(window.stack.floor.answers.field).dawn)
+    await sleep(6000); await shot('l5-dawn')
+    const asks = JSON.parse(await answer('field')).asks
+    for (let k = 0; k < 3; k++) { await use((zh ? '找他聊： ' : 'Talk to ') + (zh ? ['夜班人員', '排程人員', '現場主管'] : ['Night shift', 'Planner', 'Site lead'])[k]); await sleep(250); if (!k) await shot('l5-ask'); await page.click(`[data-w="${asks[k]}"]`); await sleep(600) }
+    await page.evaluate(() => { window.stack.player.place(0, 14, 0) }); await sleep(2600); await shot('l5-end')
   },
   async ws() {
     for (const k of zh ? ['桌機', '手機', 'EN', '中', '日', '한'] : ['Desktop', 'Mobile', 'EN', '中', '日', '한']) await use((zh ? '範圍: ' : 'Scope: ') + k)

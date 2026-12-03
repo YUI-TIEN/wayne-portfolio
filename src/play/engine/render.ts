@@ -10,7 +10,7 @@ varying vec2 vUv;
 uniform sampler2D tColor; uniform sampler2D tDepth;
 uniform vec2 res; uniform vec3 ink; uniform vec3 lit;
 uniform float near; uniform float far; uniform float invert; uniform float noise; uniform float time; uniform float fade;
-uniform float etch;
+uniform float etch; uniform float dark;
 float bayer2(vec2 a){ a = floor(a); return fract(dot(a, vec2(.5, a.y * .75))); }
 float bayer4(vec2 a){ return bayer2(.5 * a) * .25 + bayer2(a); }
 float bayer8(vec2 a){ return bayer4(.5 * a) * .25 + bayer2(a); }
@@ -45,6 +45,11 @@ void main(){
   float du = lin(uv + vec2(0., px.y)), dd = lin(uv - vec2(0., px.y));
   float lap = abs(dl + dr + du + dd - 4. * d) / max(d, .001);
   float edge = step(.09, lap) * (1. - smoothstep(16., 30., d)) * (1. - fade);
+  // In a dark place outlines only show where some light falls.
+  if (dark > 0.) {
+    float n = max(l, max(max(dot(texture2D(tColor, uv - vec2(px.x, 0.)).rgb, vec3(.33)), dot(texture2D(tColor, uv + vec2(px.x, 0.)).rgb, vec3(.33))), max(dot(texture2D(tColor, uv - vec2(0., px.y)).rgb, vec3(.33)), dot(texture2D(tColor, uv + vec2(0., px.y)).rgb, vec3(.33)))));
+    edge *= step(dark * .05, n);
+  }
   float th = bayer8(cell) * .98 + .01;
   if (noise > 0.) th = mix(th, hash(cell + fract(time) * 91.7), noise);
   float bit = etch > .5 ? engrave(cell, l) : (l > th ? 1. : 0.);
@@ -94,7 +99,7 @@ export class DitherRenderer {
         res: { value: new THREE.Vector2(1, 1) },
         ink: { value: new THREE.Color() }, lit: { value: new THREE.Color() },
         near: { value: camera.near }, far: { value: camera.far },
-        invert: { value: 0 }, noise: { value: 0 }, time: { value: 0 }, fade: { value: 0 }, etch: { value: 1 },
+        invert: { value: 0 }, noise: { value: 0 }, time: { value: 0 }, fade: { value: 0 }, etch: { value: 1 }, dark: { value: 0 },
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
       fragmentShader: FRAG,
@@ -142,9 +147,9 @@ export class DitherRenderer {
     this.camera.updateProjectionMatrix()
   }
 
-  render(scene: THREE.Scene, fx: { invert: number; noise: number; time: number; fade: number }) {
+  render(scene: THREE.Scene, fx: { invert: number; noise: number; time: number; fade: number; dark: number }) {
     const u = this.post.uniforms
-    u.invert.value = fx.invert; u.noise.value = fx.noise; u.time.value = fx.time; u.fade.value = fx.fade
+    u.invert.value = fx.invert; u.noise.value = fx.noise; u.time.value = fx.time; u.fade.value = fx.fade; u.dark.value = fx.dark
     this.renderer.setRenderTarget(this.rt)
     this.renderer.render(scene, this.camera)
     this.renderer.setRenderTarget(null)
