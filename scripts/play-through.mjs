@@ -168,15 +168,13 @@ async function bot(think, ms, shots = []) {
 const ACTION = ['roof', 'l1', 'l3', 'l4', 'l5']
 const solve = {
   async roof() {
-    const who = zh ? { 制服: '新生', 相遇: '要畢業', 吉行: '演出', 打狗: '廣播' } : { 'Freshman': 'New students', 'Farewell': 'Graduating', 'Guitar': 'concert', 'Takao': 'Radio listeners' }
-    let first = true
-    for (const [poster, frame] of Object.entries(who)) {
-      await use(zh ? '拿起海報' : 'Pick up poster', poster)
-      // Turn it over: look straight up at nothing.
-      await page.evaluate(() => { window.stack.player.pitch = 1.3 }); await frames(); await page.keyboard.press('KeyE'); await frames()
-      if (first) { first = false; await sleep(700); await shot('roof-back') }
-      await use((zh ? '掛給: ' : 'Hang it for: ') + '.*' + frame); await settle()
-    }
+    await bot(() => {
+      const g = window.stack, B = window.B, f = JSON.parse(g.floor.answers.field)
+      if (f.held === 'draft') return B.look(g.player.pos.x, 1.2, 8, true)
+      if (f.held) { const q = f.frames.find((x) => x.who === f.held); return B.look(q.x, q.y, q.z, Math.abs(q.x) < 5) }
+      const s = f.sheets[0]
+      if (s) B.look(s.x, s.y, s.z, true)
+    }, 120000, ['roof-a', 0.4, 'roof-b', 2.2, 'roof-c', 4, 'roof-d', 6])
   },
   async l1() {
     await bot(() => {

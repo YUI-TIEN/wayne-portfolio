@@ -1,30 +1,30 @@
 import * as THREE from 'three'
-import { lambert, paintPanel, type Bounds } from '../engine/kit'
-import { Carry } from '../engine/carry'
+import { lambert, paintPanel, Sparks, type Bounds, type Target } from '../engine/kit'
+import { Glove, type Thing } from '../engine/glove'
 import type { Floor, Game } from '../game'
 import { h, button } from '../ui'
 import type { Lang } from '../i18n'
 import { Mission, type MissionCopy } from './mission'
-import { derange, exitLift, fieldNotes } from './common'
+import { derange, exitLift, fieldNotes, shuffle } from './common'
 
 // Roof · Drafting Room — the design years (2021–2025) and the tutorial floor.
-// Pick up a real poster, turn it over to read who it was for, and hang it in
-// front of those people. The artwork is the site's own /design archive.
+// A storm has the windows open and four real posters in the air. Catch one, read
+// who it was made for, and throw it onto the wall in front of those people. It
+// teaches the glove. The artwork is the site's own /design archive.
 
 type PosterId = 'welcome' | 'graduation' | 'guitar' | 'radio'
-const POSTERS: { id: PosterId; w: number; h: number; x: number; z: number; yaw: number }[] = [
-  { id: 'welcome', w: 478, h: 720, x: -4.7, z: 0.4, yaw: 0.4 },
-  { id: 'graduation', w: 540, h: 720, x: -1.9, z: -0.6, yaw: 0.12 },
-  { id: 'guitar', w: 720, h: 720, x: 1.9, z: -0.6, yaw: -0.12 },
-  { id: 'radio', w: 720, h: 471, x: 4.7, z: 0.4, yaw: -0.4 },
+const POSTERS: { id: PosterId; w: number; h: number }[] = [
+  { id: 'welcome', w: 478, h: 720 }, { id: 'graduation', w: 540, h: 720 }, { id: 'guitar', w: 720, h: 720 }, { id: 'radio', w: 720, h: 471 },
 ]
+/** Frames ride a rail along the wall and come round again. */
+const RAIL = 14, GAP = RAIL / 4, FRAME_Y = 2.85
 const img = (id: string, size: 'sm' | 'lg' = 'sm') => `/design/${id}-${size}.webp`
 
 interface Copy {
   mission: MissionCopy
-  pick: string; hang: string; head: string; hint: string; front: string; back: string; turned: string
-  objPick: string; objTurn: string; objHang: string
-  ok: string; wrong: string; nudge: string; empty: string; hung: string
+  grab: string; draft: string; toss: string; head: string; hint: string; draftHint: string
+  objPick: string; objHang: string; objDraft: string
+  ok: string; wrong: string; nudge: string; notFinal: string; gust: string; gustBody: string
   posters: Record<PosterId, { title: string; back: string; who: string; done: string }>
   boards: { label: string; title: string; body: string; img: string; alt: string }[]
   look: string; more: string
@@ -39,22 +39,21 @@ const COPY: Record<Lang, Copy> = {
         ['My role', 'Visual designer for almost every event my department ran'],
         ['The question', 'Every poster answers one thing first: who will stop and look?'],
       ],
-      start: ['Pick up a poster. Then use it on thin air to turn it over; the back says who it was for.'],
+      start: ['Somebody left the roof open. Those are my posters.', 'Take the glove. Aim, click, and it pulls things in. Click again and it throws.'],
       end: 'Same method ever since. First work out who is looking, then what they need to see.',
       real: 'In my work',
       map: [
-        ['Turned each poster over before hanging it.', 'Designing from the audience back: who will stop, and what they must understand at a glance.'],
-        ['Hung it in front of the right people.', 'The same thinking now clarifies a customer\'s workflow and defines acceptance before any AI is deployed.'],
+        ['Read who each poster was for before it left your hand.', 'Designing from the audience back: who will stop, and what they must understand at a glance.'],
+        ['Got it in front of the right people while everything was moving.', 'The same thinking now clarifies a customer\'s workflow and defines acceptance before any AI is deployed.'],
       ],
       file: 'Before AI, I was doing brand and visual design',
       body: 'While studying at NTUT I designed the visuals for almost every event my department ran. Those event identities and posters were the starting point for the UI/UX work, and later for deploying AI into customer workflows.',
       href: '/en/design/',
       more: [],
     },
-    pick: 'Pick up poster', hang: 'Hang it for', head: 'Poster in hand', hint: 'Use it on thin air to turn it over. Use a frame to hang it.',
-    front: 'Front', back: 'Back', turned: 'Turned over',
-    objPick: 'Pick up a poster from an easel', objTurn: 'Turn the poster over: aim at nothing and use it', objHang: 'Hang it in the frame of the people it was made for',
-    ok: 'That is who stops.', wrong: 'These people would walk straight past it.', nudge: 'Turn it over first. The back says who it was made for.', empty: 'An empty frame for', hung: 'On the wall',
+    grab: 'Catch', draft: 'A rough draft', toss: 'Throw to', head: 'On the back', hint: 'Throw it at the frame of those people.', draftHint: 'Not a finished one. Throw it anywhere and catch another.',
+    objPick: 'Catch a poster out of the air: aim and click', objHang: 'Throw it at the frame of the people it was made for', objDraft: 'Only a draft. Throw it away and catch a printed poster',
+    ok: 'They stopped.', wrong: 'These people walked straight past it.', nudge: 'The card in your hand says who the poster was made for. The wall says who is standing where.', notFinal: 'Only a draft. The wall waits for the finished poster.', gust: 'The wind has the wall', gustBody: 'The frames have started to move.',
     posters: {
       welcome: { title: 'Freshman welcome party', back: 'Made for the freshman welcome party. On the front, a robot throws a punch from a graffiti wall.', who: 'New students', done: 'Freshman welcome party poster.' },
       graduation: { title: 'Farewell to the graduates', back: 'Made for the farewell dinner. On the front, someone in a mortarboard raises a glass at a long table.', who: 'Graduating seniors', done: 'Graduate farewell poster, extended into a raffle ticket.' },
@@ -75,22 +74,21 @@ const COPY: Record<Lang, Copy> = {
         ['我的角色', '包下系上幾乎所有活動的視覺設計'],
         ['要回答的事', '每張海報先回答一件事：誰會停下來看？'],
       ],
-      start: ['拿起一張海報，對著空的地方按使用，就能翻面。背面寫著它是做給誰看的。'],
+      start: ['有人沒關天窗。在飛的那些是我的海報。', '手套給你。瞄準、點一下，就會把東西吸過來；再點一下就丟出去。'],
       end: '方法一直沒變：先弄清楚誰在看，再決定要讓他看懂什麼。',
       real: '在我的工作裡',
       map: [
-        ['掛上去之前，先把每張海報翻到背面。', '從觀眾倒推設計：誰會停下來、要讓他一眼看懂什麼。'],
-        ['掛到對的那群人面前。', '現在換成先釐清客戶現場的流程、定義驗收標準，再把 AI 部署進去。對象變了，方法沒變。'],
+        ['丟出去之前，先看清楚每張是做給誰的。', '從觀眾倒推設計：誰會停下來、要讓他一眼看懂什麼。'],
+        ['在什麼都在動的時候，送到對的那群人面前。', '現在換成先釐清客戶現場的流程、定義驗收標準，再把 AI 部署進去。對象變了，方法沒變。'],
       ],
       file: '進 AI 之前，我在做品牌與視覺',
       body: '大學在北科讀資訊與財金，同時包下系學會幾乎所有活動的視覺。後來做 UI/UX、再到把 AI 部署進客戶現場，起點都是這些活動識別和海報。',
       href: '/zh-tw/design/',
       more: [],
     },
-    pick: '拿起海報', hang: '掛給', head: '手上的海報', hint: '對著空的地方使用可以翻面；對著畫框使用就會掛上去。',
-    front: '正面', back: '背面', turned: '翻到背面',
-    objPick: '從畫架上拿起一張海報', objTurn: '把海報翻面：準星對著空的地方，按使用', objHang: '掛到它要給誰看的那個畫框',
-    ok: '這群人會停下來。', wrong: '這群人會直接走過去。', nudge: '先翻面，背面寫著它是做給誰的。', empty: '空畫框，留給', hung: '已經掛上',
+    grab: '抓住', draft: '草稿', toss: '丟給', head: '背面寫著', hint: '丟到那群人的畫框上。', draftHint: '這張還沒完成。隨便丟掉，再抓一張。',
+    objPick: '在空中抓下一張海報：瞄準，點一下', objHang: '丟到它要給誰看的那個畫框', objDraft: '只是草稿，丟掉它，去抓印好的海報',
+    ok: '他們停下來了。', wrong: '這群人直接走過去了。', nudge: '手上的卡片寫著這張是做給誰的，牆上寫著誰站在哪裡。', notFinal: '這只是草稿，牆上等的是完成的那張。', gust: '風把牆也吹動了', gustBody: '畫框開始移動。',
     posters: {
       welcome: { title: '看我怎麼制服你', back: '為新生歡迎會做的。正面是塗鴉牆上一個出拳的機器人。', who: '剛入學的新生', done: '新生歡迎會海報。' },
       graduation: { title: '財與你相遇', back: '為送舊活動做的。正面是戴學士帽的人，在長桌前舉杯。', who: '要畢業的學長姐', done: '畢業生送舊活動海報，並延伸成抽獎券。' },
@@ -107,7 +105,7 @@ const COPY: Record<Lang, Copy> = {
 
 export function createDrafting(g: Game): Floor {
   const { kit, t } = g, c = COPY[g.lang], m = kit.mat
-  const H = 4.8
+  const H = 5.9
   const bounds: Bounds = { x0: -7, x1: 7, z0: -7, z1: 7 }
   kit.room(bounds, H, [7, 7], { openTop: true })
   kit.scene.fog = new THREE.Fog(0x000000, 12, 34)
@@ -168,94 +166,188 @@ export function createDrafting(g: Game): Floor {
     }).position.set(x - Math.sign(x) * 0.5, 2.2, 0.4)
   })
 
-  // --- Posters on easels ---
-  const carry = new Carry(g, { head: c.head, hint: c.hint, scale: 0.5, pos: new THREE.Vector3(0.44, -0.12, -1.05) })
-  carry.canPick = () => mission.running
-  let flipped = false, sawBack = false
-  carry.onPick = () => { flipped = false }
-  for (const p of POSTERS) {
-    const k = 1.35 / Math.max(p.w, p.h), w = p.w * k, hh = p.h * k
-    const easel = new THREE.Group(); easel.position.set(p.x, 0, p.z); easel.rotation.y = p.yaw; kit.scene.add(easel)
-    for (const sx of [-1, 1]) kit.box(0.06, 2.1, 0.06, sx * 0.42, 1.02, -0.12, m.metal, false, easel).rotation.z = sx * 0.12
-    kit.box(0.06, 2.0, 0.06, 0, 0.98, -0.45, m.metal, false, easel).rotation.x = 0.3
-    kit.box(1.1, 0.06, 0.16, 0, 0.72, 0, m.mid, false, easel)
-    kit.collide(p.x, p.z, 0.9, 0.7)
-
-    const obj = new THREE.Group(); obj.position.set(p.x, 0.78 + hh / 2, p.z); obj.rotation.y = p.yaw; kit.scene.add(obj)
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), picture(`poster-${p.id}`)); front.position.z = 0.012; obj.add(front)
-    const back = kit.card(w, hh, 420, (x2, W, HH) => paintPanel(x2, W, HH, c.posters[p.id].who, c.posters[p.id].back, 24, true), obj)
-    back.mesh.rotation.y = Math.PI; back.mesh.position.z = -0.012
-    kit.box(w + 0.03, hh + 0.03, 0.015, 0, 0, 0, m.dark, false, obj)
-    carry.add(p.id, obj, `${c.front} · ${c.posters[p.id].title}`, [1.3, 1.7, 0.5], c.pick)
-  }
-
-  // --- Frames on the far wall, one audience each ---
-  const hungIn: (PosterId | null)[] = [null, null, null, null]
-  const order = derange(POSTERS.map((p) => p.id))
-  order.forEach((who, i) => {
-    const x = -4.8 + i * 3.2
-    kit.box(2.5, 2.5, 0.06, x, 1.95, -6.95, lambert(0x2c2c2c))
-    for (const [dx, dy, w, hh] of [[0, 1.28, 2.7, 0.1], [0, -1.28, 2.7, 0.1], [-1.3, 0, 0.1, 2.6], [1.3, 0, 0.1, 2.6]]) kit.box(w, hh, 0.14, x + dx, 1.95 + dy, -6.9, m.metal)
-    const plate = kit.card(2.6, 0.62, 520, (x2, W, HH) => {
+  // --- Frames on a rail along the far wall, one audience each ---
+  kit.box(14, 0.1, 0.06, 0, 4.2, -6.95, m.metal); kit.box(14, 0.12, 0.2, 0, 1.36, -6.85, m.metal)
+  interface Frame { who: PosterId; grp: THREE.Group; at: number; done: boolean; crowd: { p: THREE.Group; off: number; seed: number }[]; pop: number }
+  let shift = 0, speed = 0
+  const railX = (at: number) => ((at + shift) % RAIL + RAIL) % RAIL - RAIL / 2
+  const frames: Frame[] = derange(POSTERS.map((p) => p.id)).map((who, i) => {
+    const grp = new THREE.Group(); grp.position.set(0, FRAME_Y, -6.8); kit.scene.add(grp)
+    kit.box(2.5, 2.5, 0.06, 0, 0, -0.12, lambert(0x2c2c2c), false, grp)
+    for (const [dx, dy, w, hh] of [[0, 1.28, 2.7, 0.1], [0, -1.28, 2.7, 0.1], [-1.3, 0, 0.1, 2.6], [1.3, 0, 0.1, 2.6]]) kit.box(w, hh, 0.14, dx, dy, -0.05, m.metal, false, grp)
+    const plate = kit.card(2.6, 0.58, 520, (x2, W, HH) => {
       x2.fillStyle = '#fff'; x2.fillRect(0, 0, W, HH); x2.fillStyle = '#000'; x2.textAlign = 'center'
-      let s = 70; do { x2.font = `800 ${s}px "Big Shoulders Stencil", "Noto Sans TC", "Microsoft JhengHei", sans-serif`; s -= 3 } while (x2.measureText(c.posters[who].who).width > W - 40)
-      x2.fillText(c.posters[who].who.toUpperCase(), W / 2, HH / 2 + s * 0.38)
-    })
-    plate.mesh.position.set(x, 3.72, -6.85)
-    if (i % 2 === 0) kit.spot({ x: x + 1.6, y: 4.5, z: -3.6 }, { x: x + 1.6, y: 1.8, z: -7 }, 15, 0.75, false, 9)
-    kit.hitbox(2.8, 3.6, 0.8, {
-      label: () => hungIn[i] ? c.hung : carry.held ? `[${g.verb}] ${c.hang}: ${c.posters[who].who}` : c.posters[who].who,
-      peek: () => hungIn[i] ? c.posters[who].done : '',
-      use: () => {
-        const it = carry.held
-        if (!it) { g.ui.toast(c.posters[who].who, hungIn[i] ? c.posters[who].done : `${c.empty}: ${c.posters[who].who}`); return }
-        if (hungIn[i]) return
-        if (it.id !== who) { mission.bad(c.posters[it.id as PosterId].title, c.wrong, c.nudge); return }
-        hungIn[i] = who
-        carry.put(new THREE.Vector3(x, 1.95, -6.82), new THREE.Euler(), 1.6)
-        mission.good(c.posters[who].title, c.ok)
-        if (hungIn.every(Boolean)) mission.finish()
-      },
-    }).position.set(x, 2.1, -6.5)
+      let z = 70; do { x2.font = `800 ${z}px "Big Shoulders Stencil", "Noto Sans TC", "Microsoft JhengHei", sans-serif`; z -= 3 } while (x2.measureText(c.posters[who].who).width > W - 40)
+      x2.fillText(c.posters[who].who.toUpperCase(), W / 2, HH / 2 + z * 0.38)
+    }, grp)
+    plate.mesh.position.set(0, 1.68, 0.12)
+    // The people it is for, walking past until there is something to stop for.
+    const crowd = [0, 1, 2].map((k) => { const p = kit.person(0, -5.5 + k * 0.35, 0, 0.8 + (k % 2) * 0.06); kit.colliders.pop(); return { p, off: (k - 1) * 0.75, seed: i * 2 + k * 1.3 } })
+    return { who, grp, at: i * GAP + GAP / 2, done: false, crowd, pop: 0 }
   })
-  fieldNotes(g, 'roof', [[-6.1, 2.6], [6.1, 2.6], [3.2, -4.6]])
+  for (const x of [-3.4, 3.4]) kit.spot({ x, y: 5.6, z: -2.8 }, { x, y: 2.6, z: -7 }, 22, 0.95, false, 10)
+
+  // --- Everything the wind has: four printed posters, and drafts that are not ---
+  const sparks = new Sparks(kit.scene), glove = new Glove(g)
+  glove.box = { x0: -6.8, x1: 6.8, z0: -6.75, z1: 6.6, y1: 5.4 }; glove.handHead = c.head
+  interface Sheet { thing: Thing; id: PosterId | null; seed: number; out: boolean; state: 'fly' | 'hand' | 'shot' | 'up'; rejoin: number }
+  const sheets: Sheet[] = []
+  const add = (id: PosterId | null, w: number, hh: number, i: number) => {
+    const obj = new THREE.Group(); kit.scene.add(obj)
+    if (id) {
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), picture(`poster-${id}`)); front.position.z = 0.012; obj.add(front)
+      const back = kit.card(w, hh, 420, (x2, W, HH) => paintPanel(x2, W, HH, c.posters[id].who, c.posters[id].back, 24, true), obj)
+      back.mesh.rotation.y = Math.PI; back.mesh.position.z = -0.012
+      kit.box(w + 0.05, hh + 0.05, 0.015, 0, 0, 0, m.bright, false, obj)
+    } else {
+      for (const f of [0, Math.PI]) {
+        const k = kit.card(w, hh, 160, (q, W, HH) => {
+          q.fillStyle = '#fff'; q.fillRect(0, 0, W, HH); q.strokeStyle = '#000'; q.lineWidth = 3
+          // Construction lines of something that never got further.
+          q.beginPath(); q.arc(W * (0.35 + (i % 3) * 0.15), HH * 0.4, W * 0.24, 0, 7); q.moveTo(10, HH * 0.7); q.lineTo(W - 10, HH * (0.6 + (i % 2) * 0.2)); q.moveTo(W * 0.2, 10); q.lineTo(W * 0.75, HH - 10); q.stroke()
+        }, obj)
+        k.mesh.rotation.y = f; k.mesh.position.z = f ? -0.004 : 0.004
+      }
+    }
+    const p = id ? c.posters[id] : null
+    sheets.push({ thing: { obj, kind: id ?? 'draft', grip: 0.5, text: p ? p.back : c.draft }, id, seed: i * 1.37, out: !!id && i === 0, state: 'fly', rejoin: 1 })
+  }
+  shuffle(POSTERS).forEach((p, i) => { const k = 1.5 / Math.max(p.w, p.h); add(p.id, p.w * k, p.h * k, i) })
+  for (let i = 0; i < 7; i++) add(null, 0.62, 0.86, 4 + i)
+  // Scraps, only for the eye.
+  const scraps = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.22), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), 46), mtx = new THREE.Object3D()
+  scraps.frustumCulled = false; kit.scene.add(scraps)
+
+  fieldNotes(g, 'roof', [[-6.1, 2.6], [6.1, 2.6], [5.9, -3.4]])
   kit.shadowsOn()
 
+  let hung = 0, gust = 0, nextGust = 3, wind = 0
   const mission = new Mission(g, 'roof', c.mission, {
     begin: () => {},
-    step: () => !carry.held ? 0 : sawBack ? 2 : 1,
-    clear: () => carry.giveBack(),
+    step: () => hung === 0 ? (glove.held ? 1 : 0) : hung < 2 ? 1 : 2,
+    clear: () => { const x = glove.drop(); x?.obj.removeFromParent() },
     achs: ['curator'],
     cleared: () => { if (mission.miss === 0) g.unlock('curator') },
   })
 
+  const sheetOf = (x: Thing) => sheets.find((q) => q.thing === x)
+  /** Where the wind has a sheet right now. */
+  function path(q: Sheet, out: THREE.Vector3) {
+    const w = wind * (q.id ? 0.5 : 0.62) + q.seed * 2.1
+    return out.set(Math.sin(w) * 4.6 + Math.sin(w * 2.3 + q.seed) * 0.9, 1.95 + Math.sin(w * 1.7 + q.seed) * 0.85 + (q.id ? 0 : 0.2), -0.6 + Math.cos(w) * 3.1)
+  }
+  const catchable = () => sheets.filter((q) => (q.state === 'fly' && (!q.id || q.out)) || (q.state === 'shot' && !!glove.shots.find((x) => x.thing === q.thing && (x.still || x.t > 0.7))))
+  const aimSheet = () => glove.best(catchable(), (q) => ({ pos: q.thing.obj.position, r: q.id ? 1 : 0.6 }), 14)
+  const frameAt = (f: Frame) => new THREE.Vector3(railX(f.at), FRAME_Y, -6.7)
+  const aimFrame = () => glove.best(frames.filter((f) => !f.done), (f) => ({ pos: frameAt(f), r: 1.4 }), 20)
+  function act() {
+    if (!mission.running || glove.busy) return
+    const held = glove.held && sheetOf(glove.held)
+    if (held) {
+      const f = aimFrame()
+      held.state = 'shot'
+      const at = f ? frameAt(f) : null
+      // Lead a moving frame by the time the throw takes.
+      if (at) at.x += speed * at.distanceTo(g.camera.position) / 24
+      const x = glove.fling(24, at, 0.1)
+      if (x) x.spin.set(0, 0, 14)
+      return
+    }
+    const q = aimSheet()
+    if (!q) return
+    q.state = 'hand'
+    glove.handHint = q.id ? c.hint : c.draftHint
+    glove.pull(q.thing); g.fx.hold = 0.03; mission.hit()
+  }
+  const prompt: Target = { label: () => '', use: act }
+  glove.onFly = (x) => {
+    if (x.p.z > -6.45) return
+    const q = sheetOf(x.thing)
+    const f = frames.find((k) => Math.abs(x.p.x - railX(k.at)) < 1.4 && Math.abs(x.p.y - FRAME_Y) < 1.5)
+    if (!q || !f || f.done || x.hit.has(f)) return
+    x.hit.add(f)
+    if (!q.id) { g.ui.toast(c.draft, c.notFinal); return 'bounce' }
+    if (q.id !== f.who) { mission.bad(c.posters[q.id].title, c.wrong, c.nudge); return 'bounce' }
+    f.done = true; f.pop = 1; hung++; q.state = 'up'
+    const o = x.thing.obj
+    glove.shots.splice(glove.shots.indexOf(x), 1)
+    f.grp.add(o); o.position.set(0, 0, 0.03); o.rotation.set(0, 0, 0); o.scale.setScalar(1.55)
+    sparks.burst(frameAt(f), 70, 6); g.sfx.smash(hung); g.fx.hold = 0.07; g.player.shake = 0.2
+    mission.good(c.posters[q.id].title, c.ok)
+    for (const z of sheets) if (z.id) z.out = true
+    if (hung === 2) { g.ui.toast(c.gust, c.gustBody); nextGust = 0 }
+    if (hung === 4) mission.finish()
+    return 'bounce'
+  }
+
+  const tmp = new THREE.Vector3()
   return {
-    id: 'roof', title: t.floors.roof, music: 'roof', bounds: { x0: -6.8, x1: 6.8, z0: -6.8, z1: 6.6 }, spawn: [0, 5, 0],
+    id: 'roof', title: t.floors.roof, music: 'roof', bounds: { x0: -6.8, x1: 6.8, z0: -4.9, z1: 6.6 }, spawn: [0, 5, 0],
     enter: () => mission.briefing(),
     skip: () => mission.finish(true),
     skippable: () => mission.running,
     help: () => mission.help(),
-    useAir() {
-      const it = carry.held
-      if (!it) return
-      flipped = !flipped; if (flipped) sawBack = true
-      g.sfx.ui()
-      const p = c.posters[it.id as PosterId]
-      g.ui.hand(flipped ? p.back : `${c.front} · ${p.title}`, c.head, c.hint)
+    reach() {
+      if (!mission.running || glove.busy) return null
+      if (glove.held) { const f = aimFrame(); if (!f) return null; prompt.label = () => `[${g.verb}] ${c.toss}: ${c.posters[f.who].who}`; prompt.peek = undefined; return prompt }
+      const q = aimSheet()
+      if (!q) return null
+      const id = q.id
+      prompt.label = () => `[${g.verb}] ${c.grab}`; prompt.peek = () => id ? c.posters[id].title : c.draft
+      return prompt
+    },
+    useAir: () => { if (glove.held) act() },
+    get answers() {
+      const held = glove.held && !glove.busy ? sheetOf(glove.held) : null
+      return { field: JSON.stringify({ held: held ? held.id ?? 'draft' : null, sheets: catchable().filter((q) => q.id).map((q) => q.thing.obj.position), frames: frames.filter((f) => !f.done).map((f) => ({ who: f.who, ...frameAt(f) })) }) }
     },
     objective() {
       if (!mission.running) return t.doneObj
-      if (!carry.held) return c.objPick
-      return sawBack ? c.objHang : c.objTurn
+      return !glove.held ? c.objPick : glove.held.kind === 'draft' ? c.objDraft : c.objHang
     },
     update(dt, time, active) {
-      if (mission.tick(dt, active)) mission.hud([], hungIn.map((x) => x ? true : undefined))
-      carry.update(dt)
-      if (carry.held) {
-        const r = carry.held.obj.rotation
-        r.y += ((flipped ? Math.PI - 0.15 : -0.15) - r.y) * Math.min(1, dt * 9)
+      if (mission.tick(dt, active)) {
+        mission.hud([], frames.map((_, i) => i < hung ? true : undefined))
+        nextGust -= dt
+        if (nextGust <= 0) { gust = 1; nextGust = 5 + Math.random() * 3; g.sfx.wind() }
+        speed += ((hung < 2 ? 0 : hung < 3 ? 0.9 : 1.5) * g.pace - speed) * Math.min(1, dt)
+        shift += speed * dt
       }
-      dust(dt, time)
+      gust = Math.max(0, gust - dt * 0.45)
+      const soft = g.reduceMotion ? 0.5 : 1
+      wind += dt * (0.75 + hung * 0.16 + gust * 1.3) * soft
+      // The gust leans on the player too.
+      if (mission.running && active) g.player.vel.x += Math.sin(time * 0.6) * gust * dt * 9
+      for (const q of sheets) {
+        const o = q.thing.obj
+        if (q.state === 'shot') { const x = glove.shots.find((k) => k.thing === q.thing); if (x && (x.still || x.t > 2.2)) { glove.shots.splice(glove.shots.indexOf(x), 1); q.state = 'fly'; q.rejoin = 0 } }
+        if (q.state !== 'fly') continue
+        // Printed posters after the first wait up under the glass.
+        path(q, tmp); if (q.id && !q.out) tmp.y = 4.1
+        q.rejoin = Math.min(1, q.rejoin + dt * 0.8)
+        o.position.lerp(tmp, q.rejoin >= 1 ? 1 : 1 - Math.exp(-dt * (1 + q.rejoin * 8)))
+        o.scale.setScalar(1)
+        const face = Math.atan2(g.camera.position.x - o.position.x, g.camera.position.z - o.position.z)
+        o.rotation.set(Math.sin(wind * 2 + q.seed) * 0.35, face + Math.sin(wind * 1.3 + q.seed) * (q.id ? 0.5 : 1.4), Math.sin(wind * 1.6 + q.seed * 2) * 0.4)
+      }
+      for (let i = 0; i < 46; i++) {
+        const w = wind * (0.5 + (i % 5) * 0.09) + i * 1.9
+        mtx.position.set(Math.sin(w) * (2.5 + (i % 7) * 0.6), 0.5 + ((i * 0.37 + wind * 0.2) % 3.9), Math.cos(w * 1.1) * (2 + (i % 5) * 0.8)); mtx.rotation.set(w * 2, w * 1.3, w); mtx.updateMatrix(); scraps.setMatrixAt(i, mtx.matrix)
+      }
+      scraps.instanceMatrix.needsUpdate = true
+      for (const f of frames) {
+        const x = railX(f.at)
+        f.grp.position.x = x; f.pop = Math.max(0, f.pop - dt * 2.5); f.grp.scale.setScalar(1 + f.pop * 0.12)
+        for (const k of f.crowd) {
+          const want = x + (f.done ? k.off : k.off + Math.sin(time * 0.5 + k.seed) * 1.3), v = want - k.p.position.x
+          k.p.position.x += Math.abs(v) > 4 ? v : v * Math.min(1, dt * 3)
+          k.p.visible = Math.abs(k.p.position.x) < 6.6
+          const yaw = f.done ? Math.PI : Math.cos(time * 0.5 + k.seed) > 0 ? Math.PI / 2 : -Math.PI / 2
+          k.p.rotation.y += Math.atan2(Math.sin(yaw - k.p.rotation.y), Math.cos(yaw - k.p.rotation.y)) * Math.min(1, dt * 6)
+          k.p.position.y = f.done ? Math.max(0, Math.sin(f.pop * Math.PI) * 0.3) : Math.abs(Math.sin(time * 5 + k.seed)) * 0.04
+        }
+      }
+      glove.update(dt); sparks.update(dt); dust(dt, time)
     },
   }
 }
