@@ -109,6 +109,9 @@ export class Mission {
     this.g.ui.chain(this.chain)
   }
 
+  /** Progress without a score: reading, listening. */
+  calm() { this.idle = 0 }
+
   /** A wrong move always says why. Two in a row also gets a hint on the radio. */
   bad(head: string, why: string, hint?: string) {
     this.miss++; this.streak++; this.idle = 0; this.chain = 0
