@@ -1,36 +1,37 @@
 import * as THREE from 'three'
-import { CANVAS_STENCIL, CANVAS_TYPE, Sparks, lambert, marker, paintPanel, type Bounds } from '../engine/kit'
+import { CANVAS_STENCIL, CANVAS_TYPE, Sparks, lambert, marker, paintPanel, type Bounds, type Target } from '../engine/kit'
 import type { Floor, Game } from '../game'
 import type { Lang } from '../i18n'
 import { Mission, type MissionCopy } from './mission'
 import { exitLift, fieldNotes } from './common'
 
 // W · Workshop — the Personal Portfolio Site, and this game. Hidden until the
-// six floors are cleared. One button label must fit in four languages at two
-// widths. The two dials change every room at once, but a room is only checked
-// if it was declared in scope. Then three options, and no right answer: the
-// last call belongs to a person.
+// six floors are cleared. One page, four readers. The page hangs in the room in
+// pieces that only line up from the spot where one reader stands, and only
+// there can you see what is wrong with it. Then three options and no right
+// answer: the last call belongs to a person.
 
-const ROOMS = ['en', 'zh', 'ja', 'ko'] as const
-type Room = typeof ROOMS[number]
-const VPS = ['desktop', 'mobile'] as const
-type Vp = typeof VPS[number]
-const LABEL: Record<Room, { tag: string; text: string; em: number }> = {
-  en: { tag: 'EN', text: 'Get in touch', em: 7.2 }, zh: { tag: '中', text: '聯絡我', em: 3 },
-  ja: { tag: '日', text: 'お問い合わせ', em: 6 }, ko: { tag: '한', text: '문의하기', em: 4 },
+const READERS = ['zh', 'en', 'ja', 'ko'] as const
+type Reader = typeof READERS[number]
+const LABEL: Record<Reader, { tag: string; text: string; vp: 'desktop' | 'mobile'; title: string }> = {
+  zh: { tag: '中', text: '聯絡我', vp: 'desktop', title: '我把事情做到能用' }, en: { tag: 'EN', text: 'Get in touch', vp: 'mobile', title: 'I make it work' },
+  ja: { tag: '日', text: 'お問い合わせ', vp: 'desktop', title: '動くところまで' }, ko: { tag: '한', text: '문의하기', vp: 'mobile', title: '끝까지 만듭니다' },
 }
-const SIZES = [13, 17, 22], PADS = [6, 14, 26]
-const FRAME: Record<Vp, number> = { desktop: 260, mobile: 152 }
+/** Where each reader's eyes are, where they look, and how the page is cut. */
+const SPOT: Record<Reader, { eye: [number, number, number]; to: [number, number, number]; cut: [number, number]; near: number }> = {
+  zh: { eye: [0, 1.6, 4.2], to: [0, 1.6, -8], cut: [5, 4], near: 3.4 },
+  en: { eye: [-6.3, 1.6, -2.6], to: [4, 1.7, 1.2], cut: [3, 5], near: 1.8 },
+  ja: { eye: [5.7, 1.0, -5.6], to: [-3.4, 1.9, 3.4], cut: [6, 4], near: 1.8 },
+  ko: { eye: [5.6, 2.8, 4.6], to: [-3.6, 2.2, -2.6], cut: [4, 6], near: 1.8 },
+}
 
 interface Copy {
   mission: MissionCopy
-  console: string; consoleSub: string; scope: string; declared: string; notDeclared: string
-  vps: Record<Vp, string>; size: string; pad: string; sizes: string[]; pads: string[]; turn: string
-  ship: string; shipPeek: string; unchecked: string; unseen: string; fits: string
-  over: string; small: string; tap: string
-  blind: string; blindBody: string; red: string; redBody: string; shipped: string; shippedBody: string; nudge: string
+  vps: Record<'desktop' | 'mobile', string>
+  sign: string; pieces: string; nearly: string; whole: string; fault: Record<Reader, string>; fixed: Record<Reader, string>
+  wrong: string; wrongBody: string; where: Record<Reader, string>; after: string[]; shipped: string; shippedBody: string; readerOf: string
   options: { name: string; text: string }[]; choose: string; optHead: string; optRadio: string; chosen: string; chosenBody: string
-  objScope: string; objFix: string; objShip: string; objChoose: string; tower: string
+  objFirst: string; objFind: string; objSign: string; objChoose: string; tower: string
 }
 
 const COPY: Record<Lang, Copy> = {
@@ -41,12 +42,12 @@ const COPY: Record<Lang, Copy> = {
         ['My role', 'Owner, frontend builder, visual director, agent orchestrator'],
         ['The problem', 'An agent verifies only the face it touched. Fixing the Chinese version broke the English one at 375 px, and nobody looked.'],
       ],
-      start: ['This is where the place you are standing in gets built.', 'It looks perfect in the room you are facing. That is exactly the problem.'],
+      start: ['This is where the place you are standing in gets built.', 'Looks finished, does it not? Take one step to the side.'],
       end: 'That is how all of this was made. Agents did the building. Somebody had to look.',
       real: 'On this site',
       map: [
-        ['Declared languages and widths before touching a dial.', 'Before any frontend change, state the viewport scope and the language target, so verification has a clear target.'],
-        ['Checked the rooms next door too.', 'The English contact label stayed broken at 375 px until I asked for a real narrowest-viewport check.'],
+        ['Walked to where each of the four readers stands.', 'Before any frontend change, state the viewport scope and the language target, so verification has a clear target.'],
+        ['Saw the English button break only from the one spot that shows it.', 'The English contact label stayed broken at 375 px until I asked for a real narrowest-viewport check.'],
         ['Chose one of three options with no right answer.', 'Aesthetic arbitration stays with a person: the AI proposes options, it does not decide.'],
       ],
       file: 'Personal portfolio site',
@@ -54,14 +55,17 @@ const COPY: Record<Lang, Copy> = {
       href: '/en/project/portfolio-site/',
       more: [['Colophon.', 'The Stack was directed by Wayne and built together with AI agents. It runs on three.js. Every room, sound and piece of music is generated by code; the only pictures are the real posters on the roof.'], ['Unlocked.', 'New inks and on-call mode are in the menu.']],
     },
-    console: 'Console', consoleSub: 'declare, change, check, ship', scope: 'Scope', declared: 'In scope', notDeclared: 'Not being checked',
-    vps: { desktop: 'Desktop', mobile: 'Mobile 375' }, size: 'Label size', pad: 'Padding', sizes: ['Small', 'Medium', 'Large'], pads: ['Tight', 'Normal', 'Wide'], turn: 'Turn',
-    ship: 'Ship', shipPeek: 'Goes live in every language at once', unchecked: 'not checked', unseen: '?', fits: 'OK',
-    over: 'Overflows', small: 'Too small to read', tap: 'Too small to tap',
-    blind: 'Shipped blind', blindBody: 'Nobody was looking at {x}.', red: 'A check is red', redBody: '{x}. You can see it from here.', shipped: 'Live in four languages', shippedBody: 'Every room was declared, checked and green.', nudge: 'Switch on all six scope switches first. Then look for one setting the longest label and the smallest screen both accept.',
+    vps: { desktop: 'Desktop', mobile: 'Mobile 375' },
+    sign: 'Sign off this page', pieces: 'From here it is in pieces', nearly: 'Nearly. A little further', whole: 'From here it is one page',
+    fault: { zh: '', en: 'The button runs off the phone', ja: 'The label breaks in two', ko: 'Too small to tap' },
+    fixed: { zh: 'Fits. From where you happened to stand.', en: 'The button ran off the phone. You were the first to stand here. Fixed.', ja: 'The label broke in two. Fixed.', ko: 'The button was too small to tap. Fixed.' },
+    wrong: 'Signed off blind', wrongBody: 'Nobody reads the page from where you are standing.',
+    where: { zh: 'Go back to where you came in and look straight ahead.', en: 'The English reader stands by the left wall, a little past the middle, and looks across the room.', ja: 'The Japanese reader is in the far right corner, and low: press Ctrl.', ko: 'The Korean reader is high up. Jump onto the crates to the right of where you came in.' },
+    after: ['One page down. The same page has three more readers, and nobody has stood where they stand.', 'Walk until the pieces line up. The ticking gets faster when you are close.'],
+    shipped: 'Live in four languages', shippedBody: 'Each one seen from where its reader stands.', readerOf: 'Reader',
     options: [{ name: 'Cursor trail', text: 'A trail of dots follows the mouse across the hero.' }, { name: 'Dot field', text: 'A quiet grid that leans toward the cursor.' }, { name: 'Nothing', text: 'Just the sentence.' }],
     choose: 'Choose', optHead: 'Options', optRadio: 'Three options for the first screen. The agent can make a hundred more, but it cannot tell you which one is right. Pick.', chosen: 'Decided', chosenBody: 'There was no right answer. That is why it had to be yours.',
-    objScope: 'Declare the scope: every language and width this change touches', objFix: 'Turn the two dials until every screen passes', objShip: 'Everything is green. Ship it', objChoose: 'Choose one of the three options. There is no right answer', tower: 'The Stack, 1:60',
+    objFirst: 'A finished page. Sign it off, or step aside and look again', objFind: 'Find the spot where the pieces become one page', objSign: 'That is it. Sign off this page', objChoose: 'Choose one of the three options. There is no right answer', tower: 'The Stack, 1:60',
   },
   'zh-tw': {
     mission: {
@@ -70,12 +74,12 @@ const COPY: Record<Lang, Copy> = {
         ['我的角色', '網站擁有者、前端建構、視覺總監、Agent 協調者'],
         ['要解決的問題', 'AI 只驗證自己動過的那一面。改好中文版，英文版卻在 375px 壞掉，沒有人去看。'],
       ],
-      start: ['你現在站的這個地方，就是在這裡蓋出來的。', '你面前這一間看起來很完美。問題就出在這裡。'],
+      start: ['你現在站的這個地方，就是在這裡蓋出來的。', '看起來完成了，對吧？往旁邊走一步看看。'],
       end: '這一切就是這樣做出來的。蓋的是 agent，但總要有人去看。',
       real: '在這個網站上',
       map: [
-        ['動旋鈕之前，先宣告語言和寬度。', '任何前端改動前，先講清楚 Viewport Scope 和 Language Target，驗證才有明確標的。'],
-        ['隔壁的房間也一起檢查。', '英文版 contact 按鈕在 375px 一直是壞的，直到我要求做最窄實機驗證才抓出來。'],
+        ['走到四種讀者各自站的位置。', '任何前端改動前，先講清楚 Viewport Scope 和 Language Target，驗證才有明確標的。'],
+        ['只有站在那一個點，才看得到英文按鈕爆版。', '英文版 contact 按鈕在 375px 一直是壞的，直到我要求做最窄實機驗證才抓出來。'],
         ['從三個沒有標準答案的選項裡選一個。', '審美仲裁留在人這端：AI 只負責提選項，不負責定案。'],
       ],
       file: '個人作品集網站',
@@ -83,121 +87,140 @@ const COPY: Record<Lang, Copy> = {
       href: '/zh-tw/project/portfolio-site/',
       more: [['製作說明。', 'The Stack 由 Wayne 指揮，和 AI agent 一起做出來，用 three.js 運行。每個房間、音效和配樂都是程式生成的，唯一的圖片是頂樓那些真實的海報。'], ['已解鎖。', '選單裡多了新的墨色和待命模式。']],
     },
-    console: '控制台', consoleSub: 'declare, change, check, ship', scope: '範圍', declared: '有在檢查', notDeclared: '沒有人在看',
-    vps: { desktop: '桌機', mobile: '手機 375' }, size: '字級', pad: '內距', sizes: ['小', '中', '大'], pads: ['緊', '一般', '寬'], turn: '轉動',
-    ship: '上線', shipPeek: '四個語言會同時上線', unchecked: '沒有檢查', unseen: '?', fits: 'OK',
-    over: '爆版', small: '字太小', tap: '太小按不到',
-    blind: '閉著眼睛上線', blindBody: '沒有人在看：{x}。', red: '有檢查沒過', redBody: '{x}。站在這裡就看得到。', shipped: '四個語言都上線了', shippedBody: '每個房間都宣告過、檢查過，全部綠燈。', nudge: '先把六個範圍開關都打開，再找一組最長的字和最小的螢幕都能接受的設定。',
+    vps: { desktop: '桌機', mobile: '手機 375' },
+    sign: '簽核這一頁', pieces: '從這裡看，它是碎的', nearly: '快了，再過去一點', whole: '從這裡看，是完整的一頁',
+    fault: { zh: '', en: '按鈕超出手機邊界', ja: '文字斷成兩行', ko: '太小按不到' },
+    fixed: { zh: '沒問題。從你剛好站的地方看的話。', en: '按鈕超出手機邊界。你是第一個站到這裡的人。修好了。', ja: '按鈕文字斷成兩行，修好了。', ko: '按鈕小到按不到，修好了。' },
+    wrong: '沒看就簽了', wrongBody: '沒有讀者是從你這個位置看這一頁的。',
+    where: { zh: '回到你進來的地方，往正前方看。', en: '英文讀者站在左邊牆旁、過中線一點的地方，往房間另一頭看。', ja: '日文讀者在右邊最裡面的角落，而且視線很低：按 Ctrl 蹲下。', ko: '韓文讀者在高處。跳上你進來的地方右手邊那疊箱子。' },
+    after: ['一頁好了。同一頁還有三種讀者，而沒有人站到過他們的位置。', '一直走，直到碎片接起來。越接近，滴答聲越快。'],
+    shipped: '四個語言都上線了', shippedBody: '每一個都從讀者站的地方看過了。', readerOf: '讀者',
     options: [{ name: '游標軌跡', text: '滑鼠在首屏移動時，後面拖著一串點。' }, { name: '點陣', text: '安靜的網格，會往游標的方向靠。' }, { name: '什麼都不加', text: '只留那句話。' }],
     choose: '選擇', optHead: '選項', optRadio: '首屏的三個選項。Agent 可以再生一百個，但它沒辦法告訴你哪個才對。你選。', chosen: '拍板', chosenBody: '這題沒有標準答案，所以才必須由你決定。',
-    objScope: '宣告範圍：這次改動會碰到的每個語言和寬度', objFix: '轉動兩個旋鈕，調到每個螢幕都過關', objShip: '全部綠燈，上線吧', objChoose: '三個選項選一個，沒有標準答案', tower: 'The Stack, 1:60',
+    objFirst: '看起來做完了。簽核，或往旁邊走一步再看一次', objFind: '找到碎片會接成一頁的那個位置', objSign: '就是這裡，簽核這一頁', objChoose: '三個選項選一個，沒有標準答案', tower: 'The Stack, 1:60',
   },
 }
 
 export function createWorkshop(g: Game): Floor {
   const { kit, t } = g, c = COPY[g.lang], m = kit.mat
-  const R = 7.5
+  const R = 7.5, H = 5
   const b: Bounds = { x0: -R, x1: R, z0: -R, z1: R }
-  kit.room(b, 5, [8, 8])
+  kit.room(b, H, [8, 8])
   kit.scene.fog = new THREE.Fog(0x000000, 12, 32)
-  kit.scene.add(new THREE.HemisphereLight(0xffffff, 0x1c1c1c, 0.42))
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x1c1c1c, 0.34); kit.scene.add(hemi)
   const sparks = new Sparks(kit.scene)
 
   // --- State ---
-  let size = 2, pad = 2, live = false, chosen = -1
-  const scope: Record<string, boolean> = { desktop: false, mobile: false, en: false, zh: false, ja: false, ko: false }
-  const problem = (r: Room, v: Vp) => {
-    if (LABEL[r].em * SIZES[size] + PADS[pad] * 2 > FRAME[v]) return c.over
-    if (SIZES[size] < 16) return c.small
-    if (v === 'mobile' && PADS[pad] < 12) return c.tap
-    return null
-  }
-  const cells = ROOMS.flatMap((r) => VPS.map((v) => ({ r, v })))
-  const name = (x: { r: Room; v: Vp }) => `${LABEL[x.r].tag} ${c.vps[x.v]}`
-  const seen = (x: { r: Room; v: Vp }) => scope[x.r] && scope[x.v]
+  let at = 0, live = false, chosen = -1, close = 0, aligned = false, tickT = 0, fly = -1
+  const shown = () => READERS[Math.min(at, 3)]
 
-  // --- Four rooms: one wall each, a desktop and a phone ---
-  const redraws: (() => void)[] = []
-  const walls: Record<Room, [number, number, number]> = { zh: [0, -R, 0], en: [R, 0, -Math.PI / 2], ja: [-R, 0, Math.PI / 2], ko: [0, R, Math.PI] }
-  for (const r of ROOMS) {
-    const [x, z, yaw] = walls[r]
-    const w = new THREE.Group(); w.position.set(x, 0, z); w.rotation.y = yaw; kit.scene.add(w)
-    kit.box(0.3, 4.4, 1.4, -4.2, 2.2, 0.7, m.mid, false, w); kit.box(0.3, 4.4, 1.4, 4.2, 2.2, 0.7, m.mid, false, w); kit.box(8.7, 0.3, 1.4, 0, 4.4, 0.7, m.mid, false, w)
-    const tag = kit.card(1.1, 1.1, 200, (q, W, HH) => { q.fillStyle = '#fff'; q.fillRect(0, 0, W, HH); q.fillStyle = '#000'; q.textAlign = 'center'; q.font = `800 130px ${CANVAS_STENCIL}`; q.fillText(LABEL[r].tag, W / 2, 148) }, w)
-    tag.mesh.position.set(-3.2, 3.3, 0.2)
-    VPS.forEach((v) => {
-      const cw = v === 'desktop' ? 3.3 : 1.45, ch = v === 'desktop' ? 2.2 : 2.6
-      const px = v === 'desktop' ? -0.9 : 2.6
-      kit.box(cw + 0.2, ch + 0.2, 0.12, px, 1.9, 0.12, m.dark, false, w)
-      const card = kit.card(cw, ch, v === 'desktop' ? 520 : 300, (q, W, HH) => {
-        const k = (W - 40) / (v === 'desktop' ? 380 : 180), bad = problem(r, v)
-        q.fillStyle = '#fff'; q.fillRect(0, 0, W, HH); q.fillStyle = '#000'
-        q.fillRect(20, 20, W - 40, 3); q.fillRect(20, 36, (W - 40) * 0.45, 16)
-        for (let i = 0; i < 4; i++) q.fillRect(20, 78 + i * 24, (W - 40) * [0.9, 0.75, 0.82, 0.5][i], 9)
-        const fw = FRAME[v] * k, bw = (LABEL[r].em * SIZES[size] + PADS[pad] * 2) * k, fh = (SIZES[size] + PADS[pad] * 2) * k
-        const y = HH - 150
-        q.setLineDash([8, 7]); q.lineWidth = 3; q.strokeRect(20, y - 10, fw, 96); q.setLineDash([])
-        q.fillRect(24, y, bw, Math.min(84, fh))
-        q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = `700 ${SIZES[size] * k}px ${CANVAS_TYPE}`
-        q.fillText(LABEL[r].text, 24 + bw / 2, y + Math.min(84, fh) / 2 + SIZES[size] * k * 0.34, LABEL[r].em * SIZES[size] * k)
-        // The verdict shows only if someone declared they were looking.
-        q.fillStyle = '#000'; q.fillRect(0, HH - 44, W, 44); q.fillStyle = '#fff'; q.textAlign = 'left'; q.font = `700 26px ${CANVAS_TYPE}`
-        q.fillText(seen({ r, v }) || live ? (bad ?? c.fits) : c.unchecked, 16, HH - 13, W - 30)
-      }, w)
-      card.mesh.position.set(px, 1.9, 0.19)
-      redraws.push(card.redraw)
-      const lamp = kit.box(0.26, 0.26, 0.1, px, 1.9 + ch / 2 + 0.35, 0.2, m.off, false, w)
-      redraws.push(() => { lamp.material = seen({ r, v }) && !problem(r, v) ? m.bright : m.off })
-    })
+  // --- The page, as each reader gets it. Broken until somebody has seen it ---
+  function paint(q: CanvasRenderingContext2D, W: number, HH: number, r: Reader, ok: boolean) {
+    const L = LABEL[r], phone = L.vp === 'mobile', k = W / (phone ? 375 : 900)
+    q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = '#fff'; q.fillRect(0, 0, W, HH); q.fillStyle = '#000'; q.strokeStyle = '#000'
+    q.lineWidth = 8; q.strokeRect(4, 4, W - 8, HH - 8)
+    q.textAlign = 'left'; q.font = `800 ${(phone ? 30 : 34) * k}px ${CANVAS_STENCIL}`; q.fillText('WAYNE', 24 * k, 56 * k)
+    q.textAlign = 'right'; q.fillText(L.tag, W - 24 * k, 56 * k); q.fillRect(24 * k, 74 * k, W - 48 * k, 4 * k)
+    q.textAlign = 'left'; q.font = `800 ${(phone ? 54 : 78) * k}px ${CANVAS_STENCIL}`; q.fillText(L.title, 24 * k, (phone ? 170 : 190) * k, W - 48 * k)
+    for (let i = 0; i < (phone ? 6 : 4); i++) q.fillRect(24 * k, (phone ? 206 : 226) * k + i * 24 * k, (W - 48 * k) * [0.94, 0.82, 0.9, 0.55, 0.88, 0.4][i], 9 * k)
+    // A picture frame, so there is more than text to line up.
+    const px = phone ? 24 : 520, py = phone ? 370 : 226, pw = phone ? 327 : 356, ph = phone ? 150 : 250
+    q.lineWidth = 5 * k; q.strokeRect(px * k, py * k, pw * k, ph * k); q.beginPath(); q.moveTo(px * k, (py + ph * 0.8) * k); q.lineTo((px + pw * 0.35) * k, (py + ph * 0.3) * k); q.lineTo((px + pw * 0.6) * k, (py + ph * 0.75) * k); q.lineTo((px + pw * 0.78) * k, (py + ph * 0.5) * k); q.lineTo((px + pw) * k, (py + ph * 0.85) * k); q.stroke(); q.beginPath(); q.arc((px + pw * 0.8) * k, (py + ph * 0.25) * k, 18 * k, 0, 7); q.fill()
+    // The button.
+    const x = 24 * k, y = (phone ? 560 : 390) * k
+    const size = r === 'ko' && !ok ? 11 : phone ? 30 : 34, bw = (r === 'en' && !ok ? 470 : r === 'ja' && !ok ? 150 : r === 'ko' && !ok ? 70 : phone ? 250 : 300) * k, bh = (r === 'ko' && !ok ? 18 : 72) * k
+    q.fillRect(x, y, bw, bh); q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = `700 ${(r === 'en' && !ok ? 62 : size) * k}px ${CANVAS_TYPE}`
+    if (r === 'en' && !ok) { q.textAlign = 'left'; q.save(); q.beginPath(); q.rect(0, 0, W, HH); q.clip(); [...L.text].slice(0, 9).forEach((ch, i) => q.fillText(ch, x + 14 * k + i * 37 * k, y + bh * 0.72)); q.restore() }
+    else if (r === 'ja' && !ok) { q.fillText(L.text.slice(0, 3), x + bw / 2, y + 32 * k); q.fillText(L.text.slice(3), x + bw / 2, y + 66 * k) }
+    else q.fillText(L.text, x + bw / 2, y + bh / 2 + size * k * 0.35, bw - 10 * k)
+    q.fillStyle = '#000'; q.textAlign = 'left'
   }
-  for (const [x, z] of [[0, -4], [0, 4], [4, 0], [-4, 0]]) kit.spot({ x: x * 0.45, y: 4.8, z: z * 0.45 }, { x: x * 1.75, y: 1.6, z: z * 1.75 }, 20, 0.9, false, 10)
-
-  // --- Console in the middle: six scope switches, two dials, the ship lever ---
-  kit.box(4.6, 0.95, 1.5, 0, 0.47, 0, m.mid, true); kit.box(4.8, 0.08, 1.7, 0, 0.98, 0, m.metal)
-  const refresh = () => redraws.forEach((f) => f())
-  const small = (w: number, hh: number, draw: () => string, inv: () => boolean) => kit.card(w, hh, 260, (q, W, HH) => {
-    q.fillStyle = inv() ? '#fff' : '#000'; q.fillRect(0, 0, W, HH); q.fillStyle = inv() ? '#000' : '#fff'; q.strokeStyle = q.fillStyle; q.lineWidth = 6; q.strokeRect(3, 3, W - 6, HH - 6)
-    q.textAlign = 'center'; q.font = `800 56px ${CANVAS_STENCIL}`
-    const rows = draw().split('\n'); rows.forEach((r, i) => q.fillText(r, W / 2, HH / 2 + 19 + (i - (rows.length - 1) / 2) * 60, W - 22))
+  interface Page { r: Reader; grp: THREE.Group; tex: THREE.CanvasTexture; q: CanvasRenderingContext2D | null; W: number; H: number; eye: THREE.Vector3; f: THREE.Vector3; parts: { o: THREE.Mesh; u: number; v: number; k: number }[]; frame: THREE.Vector3; w: number; h: number }
+  const UP = new THREE.Vector3(0, 1, 0)
+  const pages: Page[] = READERS.map((r, n) => {
+    const S = SPOT[r], phone = LABEL[r].vp === 'mobile'
+    const W = phone ? 480 : 900, HH = phone ? 860 : 600
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = HH
+    const q = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.minFilter = THREE.LinearFilter
+    if (q) paint(q, W, HH, r, false)
+    const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, fog: false })
+    const eye = new THREE.Vector3(...S.eye), f = new THREE.Vector3(...S.to).sub(eye).normalize(), right = new THREE.Vector3().crossVectors(f, UP).normalize(), up = new THREE.Vector3().crossVectors(right, f)
+    const grp = new THREE.Group(); kit.scene.add(grp); grp.visible = n === 0
+    // Size of the whole page one metre from the eye.
+    const h1 = phone ? 0.92 : 0.66, w1 = h1 * W / HH, [nx, ny] = S.cut, parts: Page['parts'] = []
+    const face = new THREE.Matrix4().makeBasis(right, up, f.clone().negate()), rot = new THREE.Quaternion().setFromRotationMatrix(face)
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const geo = new THREE.PlaneGeometry(w1 / nx, h1 / ny), uv = geo.attributes.uv as THREE.BufferAttribute
+      for (let a = 0; a < 4; a++) uv.setXY(a, (i + uv.getX(a)) / nx, (j + uv.getY(a)) / ny)
+      const u = ((i + 0.5) / nx - 0.5) * w1, v = ((j + 0.5) / ny - 0.5) * h1
+      const dir = f.clone().addScaledVector(right, u).addScaledVector(up, v)
+      // As deep as the room allows along this line of sight; neighbours never share a depth.
+      let max = S.near
+      for (let k = S.near; k < 13; k += 0.2) { const p = eye.clone().addScaledVector(dir, k), s = k * 0.12; if (Math.abs(p.x) > R - s || Math.abs(p.z) > R - s || p.y < s + 0.05 || p.y > H - s) break; max = k }
+      const k = S.near + (max - S.near) * (((i * 3 + j * 5 + ((i * j) % 3)) % 7) / 6)
+      const o = new THREE.Mesh(geo, mat); o.position.copy(eye).addScaledVector(dir, k); o.quaternion.copy(rot); o.scale.setScalar(k); grp.add(o)
+      parts.push({ o, u, v, k })
+    }
+    return { r, grp, tex, q, W, H: HH, eye, f, parts, frame: new THREE.Vector3(-5.1 + n * 3.4, 3.1, -7.2), w: w1, h: h1 }
   })
-  const keys = [...VPS, ...ROOMS]
-  keys.forEach((k, i) => {
-    const x = -1.95 + i * 0.78, label = (VPS as readonly string[]).includes(k) ? c.vps[k as Vp] : LABEL[k as Room].tag
-    const card = small(0.7, 0.5, () => label, () => scope[k]); card.mesh.position.set(x, 1.42, 0.5); card.mesh.rotation.x = -0.35
-    redraws.push(card.redraw)
-    const knob = kit.cyl(0.09, 0.11, 0.12, x, 1.08, 0.72, m.off, 12)
-    redraws.push(() => { knob.material = scope[k] ? m.bright : m.off })
-    kit.hitbox(0.74, 1.1, 0.6, {
-      label: () => `[${g.verb}] ${c.scope}: ${label}`, peek: () => scope[k] ? c.declared : c.notDeclared,
-      use: () => { if (!mission.running || live) return; scope[k] = !scope[k]; g.sfx.ui(); refresh() },
-    }).position.set(x, 1.2, 0.7)
-  })
-  const dial = (x: number, head: string, names: string[], get: () => number, set: (n: number) => void) => {
-    const card = small(1.3, 0.6, () => `${head}\n${names[get()]}`, () => false); card.mesh.position.set(x, 1.55, -0.35); card.mesh.rotation.set(0.35, Math.PI, 0)
-    redraws.push(card.redraw)
-    const k = kit.cyl(0.3, 0.34, 0.22, x, 1.12, -0.62, m.metal, 18); kit.box(0.06, 0.06, 0.28, 0, 0.12, 0.14, m.dark, false, k)
-    redraws.push(() => { k.rotation.y = (get() - 1) * 0.9 })
-    kit.hitbox(1.3, 1.2, 0.7, { label: () => `[${g.verb}] ${c.turn}: ${head}`, peek: () => names[get()], use: () => { if (!mission.running || live) return; set((get() + 1) % 3); g.sfx.ui(); refresh() } }).position.set(x, 1.25, -0.75)
+  // Empty frames on the far wall: one per reader.
+  for (const p of pages) {
+    const s = 1.9 / p.h, w = p.w * s * (p.w > p.h ? 0.82 : 1), hh = 1.9 * (p.w > p.h ? 0.82 : 1)
+    kit.box(w + 0.16, hh + 0.16, 0.06, p.frame.x, p.frame.y, -7.42, m.dark)
+    const tag = kit.card(1.1, 0.34, 260, (q, W, HH) => { q.fillStyle = '#fff'; q.fillRect(0, 0, W, HH); q.fillStyle = '#000'; q.textAlign = 'center'; q.font = `800 44px ${CANVAS_STENCIL}`; q.fillText(`${LABEL[p.r].tag} · ${c.vps[LABEL[p.r].vp]}`, W / 2, 56, W - 16) }); tag.mesh.position.set(p.frame.x, 1.8, -7.36)
   }
-  dial(1.5, c.size, c.sizes, () => size, (n) => { size = n })
-  dial(0, c.pad, c.pads, () => pad, (n) => { pad = n })
-  const ship = small(1.1, 0.6, () => c.ship.toUpperCase(), () => true); ship.mesh.position.set(-1.6, 1.55, -0.35); ship.mesh.rotation.set(0.35, Math.PI, 0)
-  const handle = kit.box(0.12, 0.6, 0.12, -1.6, 1.25, -0.65, m.bright); handle.rotation.x = 0.4
-  kit.hitbox(1.2, 1.3, 0.7, {
-    label: () => `[${g.verb}] ${c.ship}`, peek: () => c.shipPeek,
+  /** 1 when every piece sits exactly where this reader sees one page. */
+  const tmp = new THREE.Vector3(), look = new THREE.Vector3()
+  function measure() {
+    const p = pages[Math.min(at, 3)]
+    const d = tmp.copy(g.camera.position).sub(p.eye), off = Math.hypot(d.x, d.z) + Math.abs(d.y) * 1.2
+    const a = look.set(0, 0, -1).applyQuaternion(g.camera.quaternion).angleTo(p.f)
+    aligned = off < 0.42 && a < 0.4
+    return Math.max(0, 1 - off / 6) * (1 - Math.min(0.35, a * 0.12))
+  }
+  const prompt: Target = {
+    label: () => `[${g.verb}] ${c.sign}`,
+    peek: () => aligned ? c.fault[shown()] || c.whole : close > 0.82 ? c.nearly : c.pieces,
     use: () => {
-      if (!mission.running || live) return
-      const red = cells.find((x) => seen(x) && problem(x.r, x.v))
-      if (red) { mission.bad(c.red, c.redBody.replace('{x}', `${name(red)}: ${problem(red.r, red.v)}`), c.nudge); return }
-      const unseen = cells.filter((x) => !seen(x))
-      if (unseen.length) { const x = unseen.find((q) => problem(q.r, q.v)) ?? unseen[0]; mission.bad(c.blind, c.blindBody.replace('{x}', name(x)), c.nudge); return }
-      live = true; handle.rotation.x = -0.4; refresh()
-      for (const r of ROOMS) sparks.burst(new THREE.Vector3(walls[r][0] * 0.85, 3, walls[r][1] * 0.85), 40, 4)
-      mission.good(c.shipped, c.shippedBody)
-      pedestals.forEach((p) => { p.grp.visible = true })
-      g.ui.say([c.optRadio])
+      if (!mission.running || live || fly >= 0) return
+      if (!aligned) { mission.bad(c.wrong, c.wrongBody, c.where[shown()]); return }
+      fly = 0; g.sfx.shutter(); g.fx.flash = g.reduceMotion ? 0 : 0.06
     },
-  }).position.set(-1.6, 1.3, -0.8)
+  }
+  /** The pieces close up, the page is put right, and it goes to its frame. */
+  function assemble(dt: number) {
+    const p = pages[at], was = fly; fly += dt
+    const s1 = Math.min(1, fly / 0.55), e = s1 * s1 * (3 - 2 * s1), right = look.crossVectors(p.f, UP).normalize().clone(), up = new THREE.Vector3().crossVectors(right, p.f)
+    const s2 = Math.max(0, Math.min(1, (fly - 1.5) / 0.7)), e2 = s2 * s2 * (3 - 2 * s2), phone = p.h > p.w, goal = 1.9 / p.h * (phone ? 1 : 0.82)
+    const hang = new THREE.Quaternion(), rot = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, p.f.clone().negate()))
+    for (const q of p.parts) {
+      const k = q.k + (2.6 - q.k) * e
+      const held = p.eye.clone().addScaledVector(p.f, k).addScaledVector(right, q.u * k).addScaledVector(up, q.v * k)
+      q.o.position.lerpVectors(held, new THREE.Vector3(p.frame.x + q.u * goal, p.frame.y + q.v * goal, -7.34), e2)
+      q.o.scale.setScalar(k + (goal - k) * e2); q.o.quaternion.slerpQuaternions(rot, hang, e2)
+    }
+    if (was < 0.55 && fly >= 0.55) { g.sfx.stamp(); g.fx.hold = 0.06 }
+    if (was < 0.9 && fly >= 0.9) { if (p.q) { paint(p.q, p.W, p.H, p.r, true); p.tex.needsUpdate = true } g.sfx.ok(at + 1) }
+    if (fly < 2.2) return
+    fly = -1; at++
+    sparks.burst(p.frame, 50, 4); g.sfx.thud(0.6)
+    mission.good(`${LABEL[p.r].tag} · ${c.vps[LABEL[p.r].vp]}`, c.fixed[p.r])
+    if (at === 1) g.ui.say(c.after)
+    if (at < 4) { pages[at].grp.visible = true; g.sfx.glass(); return }
+    live = true
+    g.ui.toast(c.shipped, c.shippedBody); pedestals.forEach((q) => { q.grp.visible = true }); g.ui.say([c.optRadio])
+  }
+
+  // --- Crates: the only way to be as tall as one of the readers ---
+  const crate = (x: number, z: number, w: number, hh: number) => {
+    kit.box(w, hh, w, x, hh / 2, z, m.mid); for (const s of [-1, 1]) { kit.box(w + 0.04, 0.08, 0.1, x, hh - 0.04, z + s * (w / 2 - 0.05), m.dark); kit.box(0.1, hh, w + 0.04, x + s * (w / 2 - 0.05), hh / 2, z, m.dark) }
+    kit.platforms.push({ x0: x - w / 2, x1: x + w / 2, z0: z - w / 2, z1: z + w / 2, top: hh }); kit.colliders.push({ x0: x - w / 2, x1: x + w / 2, z0: z - w / 2, z1: z + w / 2, y0: 0, y1: hh - 0.02 })
+  }
+  crate(5.6, 4.6, 1.7, 1.2); crate(4.0, 4.9, 1.2, 0.6)
+  // Workbench with what the pages are made with.
+  kit.box(3.4, 0.9, 1.1, -5.4, 0.45, 5.6, m.mid, true); kit.box(3.6, 0.08, 1.3, -5.4, 0.94, 5.6, m.metal)
+  const bench = kit.screen(1.3, 0.8, [320, 200], (q, time) => { q.fillStyle = '#000'; q.fillRect(0, 0, 320, 200); q.fillStyle = '#fff'; q.textAlign = 'left'; q.font = `700 20px ${CANVAS_TYPE}`; ['$ npm run build', 'check: zh  desktop  ok', ...READERS.slice(1).map((r, i) => `check: ${r}  ${LABEL[r].vp.padEnd(7)}  ${at > i + 1 ? 'ok' : '??'}`)].forEach((s, i) => q.fillText(s, 12, 34 + i * 34)); if (Math.sin(time * 5) > 0) q.fillRect(12, 180, 12, 4) }, 0.3)
+  bench.mesh.position.set(-5.4, 1.5, 5.8); bench.mesh.rotation.y = Math.PI; kit.box(1.5, 1, 0.08, -5.4, 1.5, 5.86, m.dark)
 
   // --- Three options, no right answer ---
   const pedestals = c.options.map((o, i) => {
@@ -218,43 +241,56 @@ export function createWorkshop(g: Game): Floor {
   })
 
   // --- A scale model of the place you just walked through ---
-  const mx = 5.4, mz = 5.2
+  const mx = -5.6, mz = -0.2
   kit.box(1.7, 0.85, 1.7, mx, 0.42, mz, m.mid, true)
   for (let i = 0; i < 6; i++) { kit.box(1.0, 0.06, 1.0, mx, 0.92 + i * 0.34, mz, m.metal); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) kit.box(0.05, 0.3, 0.05, mx + sx * 0.45, 1.1 + i * 0.34, mz + sz * 0.45, m.dark); kit.box(0.34, 0.18, 0.34, mx, 1.06 + i * 0.34, mz, m.bright) }
   const car = kit.box(0.16, 0.22, 0.16, mx - 0.6, 1.1, mz, lambert(0xffffff, { emissive: 0x888888 }))
   kit.hitbox(1.9, 3, 1.9, { label: () => c.tower, use: () => g.ui.toast('The Stack', c.tower) }).position.set(mx, 1.6, mz)
-  for (const [x, z] of [[-5.6, 5.4], [-5.2, -5.4], [5.4, -5.4]]) { for (const sx of [-0.5, 0.5]) kit.box(0.07, 3.4, 0.07, x + sx, 1.7, z, m.metal); for (let y = 0.6; y < 3.4; y += 0.7) kit.box(1.1, 0.05, 0.3, x, y, z, m.mid); kit.collide(x, z, 1.1, 0.4) }
-  kit.spot({ x: 0, y: 4.9, z: 0.6 }, { x: 0, y: 0.9, z: 0 }, 26, 0.75)
+  for (const [x, z] of [[6.6, -1.2], [-6.6, 2.8]]) { for (const sx of [-0.5, 0.5]) kit.box(0.07, 3.4, 0.07, x + sx, 1.7, z, m.metal); for (let y = 0.6; y < 3.4; y += 0.7) kit.box(1.1, 0.05, 0.3, x, y, z, m.mid); kit.collide(x, z, 1.1, 0.4) }
+  for (const x of [-4.4, 0, 4.4]) kit.spot({ x, y: 4.8, z: -3.2 }, { x, y: 2.6, z: -7.4 }, 16, 0.8, false, 9)
+  kit.spot({ x: 0, y: 4.9, z: 1.5 }, { x: 0, y: 0, z: 1 }, 20, 0.95, true, 10)
+  kit.spot({ x: 3, y: 4.9, z: 3 }, { x: 5.4, y: 0.6, z: 4.8 }, 18, 0.6, true, 9)
   const dust = kit.dust({ x0: -6, x1: 6, y0: 0.5, y1: 4.5, z0: -6, z1: 6 }, 60)
-  exitLift(g, 5.0, 7.4, Math.PI).scale.setScalar(0.9)
-  fieldNotes(g, 'ws', [[-5.9, 2.4], [5.9, -2.4], [-2.6, 5.9]])
+  exitLift(g, 1.4, 7.4, Math.PI).scale.setScalar(0.9)
+  fieldNotes(g, 'ws', [[-2.4, 6.2], [6.4, 1.6], [-6.5, -5.6]])
   kit.shadowsOn()
   const guide = marker(kit.scene)
-  refresh()
 
   const mission = new Mission(g, 'ws', c.mission, {
     begin: () => {},
-    step: () => live ? 3 : !allSeen() ? 0 : allOk() ? 2 : 1,
+    step: () => live ? 2 : at === 0 ? 0 : 1,
+    clear: () => g.ui.orders(null),
     achs: ['mirror', 'stack'],
-    stats: () => [[`${cells.filter((x) => !problem(x.r, x.v)).length}/${cells.length}`, c.fits]],
+    stats: () => [[`${at}/4`, c.readerOf]],
     cleared: () => { if (mission.miss === 0) g.unlock('mirror') },
   })
-  const allSeen = () => cells.every(seen)
-  const allOk = () => cells.every((x) => !problem(x.r, x.v))
 
   return {
-    id: 'ws', title: t.floors.ws, music: 'workshop', bounds: { x0: -6.6, x1: 6.6, z0: -6.4, z1: 6.6 }, spawn: [0, 4.2, 0],
+    id: 'ws', title: t.floors.ws, music: 'workshop', bounds: { x0: -7.2, x1: 7.2, z0: -6.8, z1: 7 }, spawn: [0, 4.2, 0],
     enter: () => mission.briefing(),
     skip: () => mission.finish(true),
     skippable: () => mission.running,
     help: () => mission.help(),
+    reach: () => mission.running && !live && fly < 0 ? prompt : null,
+    get answers() { const p = pages[Math.min(at, 3)]; return { spot: JSON.stringify({ at, live, eye: p.eye, yaw: Math.atan2(-p.f.x, -p.f.z), pitch: Math.asin(p.f.y), aligned }) } },
     objective() {
       if (!mission.running) return t.doneObj
       if (live) return c.objChoose
-      return !allSeen() ? c.objScope : allOk() ? c.objShip : c.objFix
+      return at === 0 ? c.objFirst : aligned ? c.objSign : c.objFind
     },
     update(dt, time, active) {
-      if (mission.tick(dt, active)) mission.hud([], cells.map((x) => seen(x) ? !problem(x.r, x.v) : undefined))
+      if (mission.tick(dt, active)) {
+        mission.hud([], READERS.map((_, i) => i < at ? true : undefined))
+        if (live) g.ui.orders(null)
+        else {
+          close += (measure() - close) * Math.min(1, dt * 10)
+          g.ui.orders(READERS.map((r, i) => ({ id: i, text: c.vps[LABEL[r].vp], marks: [{ g: LABEL[r].tag, done: false }], left: i < at ? 1 : i === at ? Math.max(0, close * 1.6 - 0.6) : 0, here: i === at, busy: false, calm: true })))
+          // Warmer, colder.
+          tickT -= dt
+          if (at > 0 && fly < 0 && close > 0.4 && tickT <= 0) { tickT = aligned ? 0.07 : 0.09 + (1 - close) * 1.1; g.sfx.tick() }
+        }
+        if (fly >= 0) assemble(dt)
+      }
       for (const p of pedestals) p.dots.forEach((d, k) => {
         const s = g.reduceMotion ? 0 : time
         if (p.i === 0) d.position.set(Math.sin(s * 1.6 - k * 0.22) * 0.6, 1.35 + Math.sin(s * 2.3 - k * 0.2) * 0.25, Math.cos(s * 1.1 - k * 0.2) * 0.2)
@@ -262,10 +298,9 @@ export function createWorkshop(g: Game): Floor {
         d.scale.setScalar(chosen >= 0 && chosen !== p.i ? 0.3 : 1)
       })
       car.position.y = 1.1 + (Math.sin(time * 0.5) * 0.5 + 0.5) * 1.7
-      guide.visible = mission.running && (live || allSeen())
-      if (live) guide.position.set(0, 3.0, -4.4); else if (allOk()) guide.position.set(-1.6, 2.3, -0.6); else guide.position.set(0.75, 2.3, -0.6)
-      guide.position.y += g.reduceMotion ? 0 : Math.sin(time * 4) * 0.1; guide.rotation.y += dt * 2
-      sparks.update(dt); dust(dt, time)
+      guide.visible = mission.running && live
+      guide.position.set(0, 3.0 + (g.reduceMotion ? 0 : Math.sin(time * 4) * 0.1), -4.4); guide.rotation.y += dt * 2
+      sparks.update(dt); dust(dt, time); bench.update(dt, time)
     },
   }
 }
