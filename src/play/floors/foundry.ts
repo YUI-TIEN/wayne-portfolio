@@ -28,7 +28,7 @@ interface Copy {
   objRip: string; objSmash: string; objPass: string; objWave: string; objHold: string; objBossDodge: string; objBossOpen: string; objBossAmmo: string
   hatch: string; lights: string
   lostHollow: string; lostHollowBody: string; lostBlind: string; lostBlindBody: string; lostReal: string; lostRealBody: string; lostHit: string; lostHitBody: string
-  nudge: string; multi: string; multiBody: string; waveClear: string; waveClearBody: string; retry: string; retryBody: string
+  nudge: string; multi: string; multiBody: string; waveClear: string; waveClearBody: string; retry: string; retryBody: string; retryBoss: string
   bossIntro: string[]; bossClaims: string[]; logs: string[]; bossHit: string; bossHitBody: string; bossShut: string; bossShutBody: string
 }
 
@@ -65,7 +65,7 @@ const COPY: Record<Lang, Copy> = {
     lostHollow: 'An empty one shipped', lostHollowBody: 'It looked finished right up to the moment someone touched it.', lostBlind: 'Shipped unopened', lostBlindBody: 'It may well have worked. Nobody had looked.',
     lostReal: 'That one was real', lostRealBody: 'It ran, and you broke it. Look inside before you throw.', lostHit: 'Hit by a claim', lostHitBody: 'Keep moving sideways, or catch it. Anything in your hand takes one hit for you.',
     nudge: 'One click tears a front off, the next click throws it. Gears inside: leave it alone. Nothing inside: throw.',
-    multi: '{n} with one plate', multiBody: 'Plates go straight through empty shells. Line them up.', waveClear: '{s} verified', waveClearBody: 'The hatch lights are back on.', retry: 'Hatch closed', retryBody: 'Too much got through. This stage starts again.',
+    multi: '{n} with one plate', multiBody: 'Plates go straight through empty shells. Line them up.', waveClear: '{s} verified', waveClearBody: 'The hatch lights are back on.', retry: 'Hatch closed', retryBody: 'Too much got through. This stage starts again.', retryBoss: 'Too many claims landed. It starts over from the back, but the damage stays.',
     bossIntro: ['Last one. It will defend whatever it said before.', 'Do not argue. Catch what it throws, and wait for the error log.'],
     bossClaims: ['DONE', 'SHOULD WORK', 'AS I SAID', 'LOOKS CORRECT'], logs: ['ERROR LOG\nline 41: not a function', 'ERROR LOG\n500 on /demo', 'ERROR LOG\nlayout broken at 375 px'],
     bossHit: 'Evidence wins', bossHitBody: 'Its own words, straight into its own error log.', bossShut: 'It only repeated itself', bossShutBody: 'Wait until the doors open.',
@@ -102,7 +102,7 @@ const COPY: Record<Lang, Copy> = {
     lostHollow: '空殼出貨了', lostHollowBody: '它看起來一直都是完成的，直到有人伸手碰它。', lostBlind: '沒打開就出貨', lostBlindBody: '它可能真的會動，但沒有人看過。',
     lostReal: '那台是真的', lostRealBody: '它本來在跑，被你砸壞了。丟之前先看裡面。', lostHit: '被說詞打中', lostHitBody: '保持左右移動，或直接接住。手上有東西時，可以替你擋一下。',
     nudge: '點一下扯面板，再點一下丟出去。裡面有齒輪就別動它，裡面是空的就砸。',
-    multi: '一片 {n} 台', multiBody: '面板會直接貫穿空殼，等它們排成一列再丟。', waveClear: '{s} 已驗證', waveClearBody: '出貨口的燈全部亮回來了。', retry: '出貨口關閉', retryBody: '漏掉太多了，這一階段重來。',
+    multi: '一片 {n} 台', multiBody: '面板會直接貫穿空殼，等它們排成一列再丟。', waveClear: '{s} 已驗證', waveClearBody: '出貨口的燈全部亮回來了。', retry: '出貨口關閉', retryBody: '漏掉太多了，這一階段重來。', retryBoss: '被打中太多次了。它退回後面重來，但你打出的傷害都還在。',
     bossIntro: ['最後一個。不管之前講過什麼，它都會硬拗到底。', '不用跟它吵。接住它丟來的東西，等錯誤日誌露出來。'],
     bossClaims: ['DONE', '應該可以', '我剛說過', '看起來是對的'], logs: ['錯誤日誌\nline 41: not a function', '錯誤日誌\n500 on /demo', '錯誤日誌\n375 px 版面壞掉'],
     bossHit: '以證據為準', bossHitBody: '它自己說過的話，砸進它自己的錯誤日誌。', bossShut: '它只是在重複自己', bossShutBody: '等門打開再丟。',
@@ -170,7 +170,7 @@ export function createFoundry(g: Game): Floor {
     kit.box(0.7, 0.5, 0.06, 0, 0.05, 0.36, m.mid, false, product), kit.box(1.1, 0.7, 0.05, 0, 0.1, 0.45, m.metal, false, product),
   ]
   exitLift(g, 0, 10.9, Math.PI)
-  fieldNotes(g, 'l1', [[-6.9, 9.4], [6.9, 9.4], [-6.9, -9.2]])
+  fieldNotes(g, 'l1', [[-6.9, 9.4], [6.9, 9.4], [-6.9, -9.2]], () => boss.on || !!glove.held)
 
   const bots: Bot[] = []
   const glove = new Glove(g)
@@ -189,7 +189,7 @@ export function createFoundry(g: Game): Floor {
     return k.mesh
   }
   const faces = { done: face(c.claim, c.should), second: face(c.second, c.secondSub, true), claims: c.bossClaims.map((x) => face(x, '', true)) }
-  const proofs = c.proof.map((p) => { const k = kit.card(1.2, 0.5, 340, (q, W, HH) => paintPanel(q, W, HH, p[0], p[1], 34, true)); k.mesh.visible = false; return k.mesh })
+  const proofs = c.proof.map((p) => { const k = kit.card(1.2, 0.5, 460, (q, W, HH) => paintPanel(q, W, HH, p[0], p[1], 34, true)); k.mesh.visible = false; return k.mesh })
   function plate(kind: string, skin: THREE.Mesh): THREE.Group {
     const p = new THREE.Group()
     kit.box(1.5, 1.3, 0.07, 0, 0, 0, plateMat, false, p)
@@ -269,14 +269,14 @@ export function createFoundry(g: Game): Floor {
     mission.bad(head, body, c.nudge)
     if (lights > 0) return
     // Out of margin: clear the floor and run this stage again.
-    g.ui.toast(c.retry, c.retryBody, 'bad')
+    g.ui.toast(c.retry, wave === WAVES ? c.retryBoss : c.retryBody, 'bad')
     g.fx.slow = 0.7
     for (const x of [...bots]) burst(x, new THREE.Vector3(0, 0, -1), 5)
     queue = []
-    if (wave === WAVES) { boss.hp = BOSS_HP; boss.z = START_Z + 1; boss.mode = 'walk'; boss.timer = 3; lights = LIGHTS } else rest = 2.6
+    if (wave === WAVES) { boss.z = START_Z + 1; boss.mode = 'walk'; boss.timer = 3; lights = LIGHTS } else rest = 2.6
     retrying = wave < WAVES
   }
-  let retrying = false
+  let retrying = false, safe = 0
 
   // --- What the glove can do to a machine ---
   function tear(bot: Bot) {
@@ -302,6 +302,9 @@ export function createFoundry(g: Game): Floor {
           g.sfx.clang(); g.player.shake = 0.3
           return 'bounce'
         }
+        // One hit at a time: a moment to get back on your feet.
+        if (safe > 0) return 'bounce'
+        safe = 1.4
         g.player.launch(s.v.x * 0.45, 2.6, s.v.z * 0.45)
         g.sfx.thud()
         lose(c.lostHit, c.lostHitBody)
@@ -411,6 +414,8 @@ export function createFoundry(g: Game): Floor {
     bossBody.add(d)
     return d
   })
+  // Speed counts twice here (how often it throws, how fast it flies), so on-call adds half.
+  const bossPace = () => 1 + (g.pace - 1) / 2
   let logI = 0
   const log = kit.card(3.2, 2.3, 520, (q, W, HH) => {
     const [a, d] = c.logs[logI].split('\n')
@@ -446,26 +451,28 @@ export function createFoundry(g: Game): Floor {
   function bossClaim() {
     const i = Math.floor(Math.random() * c.bossClaims.length), obj = plate('claim', faces.claims[i]), side = boss.left % 2 ? 1 : -1
     const from = new THREE.Vector3(boss.x + side * 2.4, 2.9, boss.z + 1.2), v = new THREE.Vector3(g.player.pos.x, g.player.y + 1.3, g.player.pos.z).sub(from)
-    const s = glove.spit({ obj, kind: 'plate', grip: 0.3, data: 'hostile' }, from, v.normalize().multiplyScalar((9.5 + (BOSS_HP - boss.hp) * 1.1) * g.pace), 0)
+    const s = glove.spit({ obj, kind: 'plate', grip: 0.3, data: 'hostile' }, from, v.normalize().multiplyScalar((9.5 + (BOSS_HP - boss.hp) * 0.7) * bossPace()), 0)
     s.spin.set(0, 0, 9)
     g.sfx.from(from, () => g.sfx.fling(), 30)
   }
   function moveBoss(dt: number) {
     const rage = BOSS_HP - boss.hp
-    boss.timer -= dt * g.pace
-    if (boss.mode === 'walk' && boss.timer <= 0) { boss.mode = 'shout'; boss.left = Math.min(5, 2 + rage); boss.wind = 0.8 }
+    boss.timer -= dt * bossPace(); safe -= dt
+    if (boss.mode === 'walk' && boss.timer <= 0) { boss.mode = 'shout'; boss.left = 2 + Math.ceil(rage / 2); boss.wind = 0.8 }
     else if (boss.mode === 'shout') {
-      boss.wind -= dt * g.pace
-      if (boss.wind <= 0) { bossClaim(); boss.left--; boss.wind = 1.15 - rage * 0.12; if (boss.left <= 0) { boss.mode = 'open'; boss.timer = 4.6 - rage * 0.5; logI = (logI + 1) % c.logs.length; log.redraw(); g.sfx.alarm() } }
+      boss.wind -= dt * bossPace()
+      if (boss.wind <= 0) { bossClaim(); boss.left--; boss.wind = 1.2 - rage * 0.08; if (boss.left <= 0) { boss.mode = 'open'; boss.timer = 4.8 - rage * 0.35; logI = (logI + 1) % c.logs.length; log.redraw(); g.sfx.alarm() } }
     } else if (boss.mode === 'open' && boss.timer <= 0) {
       boss.mode = 'walk'; boss.timer = 1
       if (rage > 0) spawn({ lane: Math.random() < 0.5 ? 0 : 3, real: false, layers: 1, speed: 1.9, gap: 0 })
     } else if (boss.mode === 'reel') { boss.z = Math.max(START_Z + 1, boss.z - dt * 4); if (boss.timer <= 0) { boss.mode = 'walk'; boss.timer = 0.8 } }
     if (boss.mode !== 'reel') {
-      boss.z += dt * 0.42 * g.pace
+      boss.z += dt * 0.42 * bossPace()
       boss.x += Math.sign(g.player.pos.x * 0.55 - boss.x) * dt * 0.7
     }
     if (boss.z > 2.5) { boss.z = START_Z + 1; lights = 1; lose(c.lostBlind, c.lostBlindBody) }
+    // Its error log only shows in front, so nobody gets past it.
+    g.player.pos.z = Math.max(g.player.pos.z, boss.z + 1.9)
     const open = boss.mode === 'open' || boss.mode === 'reel' ? 1 : 0
     boss.door += (open - boss.door) * Math.min(1, dt * 9)
     doors.forEach((d, i) => { d.rotation.y = (i ? 1 : -1) * boss.door * 2.1 })

@@ -218,7 +218,7 @@ export function createDrafting(g: Game): Floor {
   const scraps = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.22), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), 46), mtx = new THREE.Object3D()
   scraps.frustumCulled = false; kit.scene.add(scraps)
 
-  fieldNotes(g, 'roof', [[-6.1, 2.6], [6.1, 2.6], [5.9, -3.4]])
+  fieldNotes(g, 'roof', [[-6.1, 2.6], [6.1, 2.6], [5.9, -3.4]], () => !!glove.held)
   kit.shadowsOn()
 
   let hung = 0, gust = 0, nextGust = 3, wind = 0

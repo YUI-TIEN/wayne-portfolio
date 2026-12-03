@@ -101,16 +101,19 @@ A change is NOT done until, in this order:
   version before (`localStorage 'site-mode' = 'text'`). `/{lang}/` pages are
   the text version and the SEO surface; `/play/` names `/en/` as canonical.
   - Entry `play/index.html`, code in `src/play/`: `engine/` (renderer, input,
-    player, kit, carry, audio, music, save), `floors/` (one module per floor,
+    player, kit, glove, audio, music, save), `floors/` (one module per floor,
     its copy colocated in en + zh-tw), `i18n.ts` (chrome, lobby, L4 copy).
-  - Every floor uses `floors/mission.ts`: briefing → one mechanic → one boss →
-    report mapping the game to the real work. Contracts live in
+  - Every floor plays differently (glove action on roof/L1/L3/L4, deduction on
+    L2, exploration on L5, perspective puzzle in ws) but shares
+    `floors/mission.ts`: briefing → steps → report mapping the game to the real work. Contracts live in
     `floors/contracts.ts`; stakes, steps, hints, outcomes and field notes in
     `floors/guide.ts` (each floor's `step()` indexes into its steps). The workshop (`ws`) appears once six are cleared.
   - `Mission` also owns the chain counter and the S/A/B/C rank; `par` (seconds
-    for an S) is in `floors/guide.ts`. Receivers in `kit.throws` can be thrown
-    into from afar. Labels of usable targets start with `[verb]`; others never
-    block a throw. `answers` on a floor feeds the play-through: update both.
+    for an S) is in `floors/guide.ts`. Action floors share `engine/glove.ts`
+    (empty hand pulls, full hand throws); far targets come from the floor's
+    `reach()`. Labels of usable targets start with `[verb]`; others never block
+    it. Impact: `fx.hold` / `fx.slow`; darkness: `fx.dark`; sounds with a place:
+    `sfx.from()`. `answers` on a floor feeds the play-through: update both.
   - **Built by its own config** into `dist/play/` + `dist/play-assets/`. Kept
     out of `vite.config.ts` so the game cannot re-chunk the site's bundle.
   - Facts must match the site copy (case studies, how-i-work, design); no
@@ -119,7 +122,9 @@ A change is NOT done until, in this order:
     imitate a specific existing game's look.
   - After changing a floor run `npm run check:play` (dev server up; add
     `-- --lang zh-tw`): it plays every floor to the end through the real
-    crosshair and colliders and fails if one cannot be finished.
+    crosshair and colliders and fails if one cannot be finished. Action floors
+    and L5 are played by a bot with human turn speed and reaction time; it may
+    make up to 8 mistakes (12 on L1; only reported with `--oncall`).
 
 ## SYNC CONTRACTS — enforced by `scripts/check-seo-sync.mjs` at build
 

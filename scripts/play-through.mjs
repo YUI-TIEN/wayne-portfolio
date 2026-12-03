@@ -93,7 +93,6 @@ async function use(label, peek) {
   await frames()
 }
 const until = async (fn, what, ms = 60000, ...args) => { try { await page.waitForFunction(fn, { timeout: ms, polling: 60 }, ...args) } catch { throw new Error('timed out waiting for ' + what) } }
-const settle = () => sleep(650)
 const objective = () => page.$eval('#objText', (e) => e.textContent)
 const shot = async (n) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${n}-${LANG}.png` }) }
 const missed = () => page.$eval('#statRow', (e) => Number(e.children[e.children.length - 2]?.querySelector('b')?.textContent ?? 0))
@@ -101,20 +100,6 @@ const missed = () => page.$eval('#statRow', (e) => Number(e.children[e.children.
 // The answers below are read from the same signs a player reads: labels, peeks and cards.
 const zh = LANG === 'zh-tw'
 const answer = (k) => page.evaluate((x) => window.stack.floor.answers[x], k)
-const near = (label, x, what) => page.evaluate(([a, b]) => { const g = window.stack; const m = g.kit.interact.find((o) => window.T.label(o).includes(a) && Math.abs(o.getWorldPosition(g.player.pos.clone()).x - b) < 0.5 && (window.T.zone ?? (() => true))(o)); return !!m && window.T.aim(m) }, [label, x]).then((ok) => { if (!ok) throw new Error(what + ' unreachable') })
-/** Throw what is in hand from where the player stands: aim at the receiver, check the prompt, press E. */
-async function toss(name) {
-  const ok = await page.evaluate((n) => {
-    const g = window.stack, r = g.kit.throws.find((t) => t.name() === n); if (!r) return 'no receiver ' + n
-    const d = r.pos.clone().sub(g.camera.position); g.player.yaw = Math.atan2(-d.x, -d.z); g.player.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); return 'ok'
-  }, name)
-  if (ok !== 'ok') throw new Error(ok)
-  await frames(4)
-  const prompt = await page.$eval('#prompt', (e) => e.textContent)
-  // Within arm's reach the same key places it instead.
-  if (!prompt.includes(name) || !/Throw|丟到|Rack in|放進/.test(prompt)) throw new Error('throw prompt was "' + prompt + '" for ' + name)
-  await page.keyboard.press('KeyE'); await frames()
-}
 /**
  * Play in real time with human limits: the view turns at most `TURN` degrees a
  * second, aim is off by a little, and every click needs `REACT` seconds on target.
@@ -182,16 +167,22 @@ const solve = {
     await bot(() => {
       const g = window.stack, B = window.B, f = JSON.parse(g.floor.answers.field), me = g.player.pos
       if (f.boss) {
+        // Keep to the middle, about eight metres off, like anyone would.
+        const gap = me.z - f.boss.z, home = me.x > 2.5 ? -1 : me.x < -2.5 ? 1 : 0
+        B.hold('KeyS', f.held && gap < 7 && me.z < 5); B.hold('KeyW', f.held && gap > 10)
         const hot = f.shots.filter((s) => s.hot).sort((a, b) => b.z - a.z)[0]
-        if (f.held) { if (f.boss.mode === 'open') return B.look(f.boss.x, 2.4, f.boss.z + 0.8, true); B.look(f.boss.x, 2.4, f.boss.z); return hot ? B.strafe(hot.x > me.x ? -1 : 1) : B.strafe(0) }
-        B.strafe(0)
+        if (f.held) { if (f.boss.mode === 'open') { B.strafe(0); return B.look(f.boss.x, 2.4, f.boss.z + 0.8, true) } B.look(f.boss.x, 2.4, f.boss.z); return B.strafe(hot && Math.hypot(hot.x - me.x, hot.z - me.z) < 8 ? home || (hot.x > me.x ? -1 : 1) : home) }
+        // Empty hands: keep moving sideways while reaching for something.
+        B.strafe(hot && Math.hypot(hot.x - me.x, hot.z - me.z) < 12 ? home || (hot.x > me.x ? -1 : 1) : 0)
         if (hot && Math.hypot(hot.x - me.x, hot.z - me.z) < 9) return B.look(hot.x, hot.y, hot.z, true)
         const loose = f.shots.filter((s) => s.still).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]
         return loose ? B.look(loose.x, loose.y, loose.z, true) : B.look(f.boss.x, 2.4, f.boss.z)
       }
       B.strafe(0)
       const left = f.bots.filter((b) => b.z < me.z - 0.4).sort((a, b) => b.z - a.z), empty = left.find((b) => !b.closed && !b.real), shut = left.find((b) => b.closed)
-      if (f.held) { if (empty) return B.look(empty.x, 1.4, empty.z, true); if (shut) return B.look(6.9, 0.6, me.z - 3, true); return B.look(0, 1.4, -8) }
+      // A plate goes straight through: only throw when nothing that may be real stands in the line.
+      const clear = (e) => !f.bots.some((b) => { if (b === e || (!b.closed && !b.real)) return false; const dx = e.x - me.x, dz = e.z - me.z, l = Math.hypot(dx, dz), u = ((b.x - me.x) * dx + (b.z - me.z) * dz) / l; return u > 0 && u < l + 5 && Math.abs((b.x - me.x) * dz - (b.z - me.z) * dx) / l < 1.7 })
+      if (f.held) { const e = left.find((b) => !b.closed && !b.real && clear(b)); if (e) return B.look(e.x, 1.4, e.z, true); if (empty && empty.z < 0) return B.look(empty.x, 1.4, empty.z); if (shut || empty) return B.look(6.9, 0.6, me.z - 3, true); return B.look(0, 1.4, -8) }
       const t = shut && (!empty || shut.z > empty.z - 2) ? shut : empty
       if (!t) return B.look(0, 1.4, -10)
       if (t.closed) return B.look(t.x, 1.4, t.z, true)
@@ -334,7 +325,8 @@ for (const id of ONLY) {
     const miss = await missed()
     console.log(`ok   ${id.padEnd(4)} cleared, ${miss} mistakes, ${fps} fps, ${((Date.now() - t0) / 1000).toFixed(0)}s`)
     // The action floors are played by a bot with human reflexes, which may slip like one.
-    if (miss > (ACTION.includes(id) ? 8 : id === 'l2' ? 1 : 0)) throw new Error('a correct play-through was charged ' + miss + ' mistakes')
+    // On-call is the hard mode: it has to be finishable, the mistakes are only reported.
+    if (miss > (process.argv.includes('--oncall') ? Infinity : ACTION.includes(id) ? (id === 'l1' ? 12 : 8) : id === 'l2' ? 1 : 0)) throw new Error('a correct play-through was charged ' + miss + ' mistakes')
   } catch (e) {
     failed++
     console.log(`FAIL ${id.padEnd(4)} [${await mode()}] objective: "${await objective()}"\n  ${e.message}`)

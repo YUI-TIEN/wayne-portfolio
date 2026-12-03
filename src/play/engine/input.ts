@@ -196,6 +196,9 @@ export class Input {
         if (t.identifier === lookId) lookId = null
       }
     })
+    document.getElementById('jump')?.addEventListener('touchstart', (e) => { e.preventDefault(); if (this.active) this.jumpQueued = true }, { passive: false })
+    const duck = document.getElementById('duck')
+    duck?.addEventListener('touchstart', (e) => { e.preventDefault(); if (this.active) { this.crouchToggle = !this.crouchToggle; duck.classList.toggle('on', this.crouchToggle) } }, { passive: false })
     act.addEventListener('touchstart', (e) => { e.preventDefault(); if (this.active) this.hooks.use() }, { passive: false })
   }
 }

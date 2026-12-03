@@ -183,6 +183,13 @@ body.holding #radio { bottom: calc(196px + env(safe-area-inset-bottom, 0px)); }
   width: 120px; height: 120px; border: 1px dashed var(--lit); border-radius: 50%; pointer-events: auto; background: var(--plate);
 }
 #knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; background: var(--lit); border-radius: 50%; }
+#jump, #duck {
+  position: absolute; width: 58px; height: 58px; border-radius: 50%; pointer-events: auto; padding: 0;
+  font-family: var(--font-stencil); font-weight: 800; font-size: 14px; background: var(--plate); color: var(--lit); border: 1px solid var(--lit);
+}
+#jump { right: calc(max(22px, env(safe-area-inset-right, 0px)) + 96px); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+#duck { right: max(22px, env(safe-area-inset-right, 0px)); bottom: calc(256px + env(safe-area-inset-bottom, 0px)); }
+#duck.on { background: var(--lit); color: var(--ink); }
 #act {
   position: absolute; right: max(22px, env(safe-area-inset-right, 0px)); bottom: calc(160px + env(safe-area-inset-bottom, 0px));
   width: 84px; height: 84px; border-radius: 50%; pointer-events: auto; padding: 0;
@@ -353,7 +360,10 @@ h2.stamped { padding-right: 170px; min-height: 112px; word-break: keep-all; over
 .order.late:not(.busy) { animation: late .5s steps(2) infinite; }
 @keyframes late { 50% { outline: 3px solid var(--lit); outline-offset: 1px; } }
 body.orders #stepCard { margin-top: 74px; }
-@media (max-width: 1180px) { .order { width: 74px; } .order span { display: none; } .order b { gap: 4px; font-size: 18px; } }
+@media (max-width: 1180px) { .order { width: 74px; } .order span { display: none; } .order b { gap: 4px; font-size: 18px; }
+  .order.calm { width: 84px; } .order.calm span { display: block; white-space: nowrap; font-size: 10px; } }
+@media (max-width: 520px) { #orders { top: calc(218px + env(safe-area-inset-top, 0px)); gap: 5px; } body.orders #stepCard { margin-top: 170px; } }
+@media (max-height: 480px) { body.orders #radio, body.orders.holding #radio { top: calc(70px + env(safe-area-inset-top, 0px)); } }
 #chain { position: absolute; left: calc(50% + 30px); top: calc(50% - 62px); font-family: var(--font-stencil); font-weight: 800; font-size: 40px; line-height: 1; transform-origin: 0 100%; text-shadow: 3px 3px 0 var(--ink), -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink); }
 #chain.hit { animation: chainHit .28s cubic-bezier(.2,1.6,.4,1) both; }
 #chain { transition: opacity .3s; }
@@ -445,6 +455,8 @@ body.orders #stepCard { margin-top: 74px; }
   #peek { top: calc(50% + 54px); font-size: 13px; width: min(360px, 44vw); }
   #stick { bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
   #act { bottom: calc(34px + env(safe-area-inset-bottom, 0px)); }
+  #jump { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  #duck { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .order.late, #stepCard, #chain.hit, #chain.lost, #crosshair.on::after, .toast, #radio .sig i, #radio .caret, #objective .arrow { animation: none; }

@@ -287,7 +287,7 @@ export function createDeployBay(g: Game): Floor {
     stations[key] = st
   }
   const beltMarker = marker(kit.scene)
-  fieldNotes(g, 'l4', [[-11.2, -7.0], [11.2, 2.2], [3.4, -10.6]])
+  fieldNotes(g, 'l4', [[-11.2, -7.0], [11.2, 2.2], [3.4, -10.6]], () => !!glove.held)
   kit.shadowsOn()
 
   // --- Crates ---
