@@ -52,8 +52,8 @@ export class Game {
   readonly player: Player
   readonly camera = new THREE.PerspectiveCamera(68, 1, 0.1, 60)
   readonly reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-  /** `hold` freezes the floor for a few frames on impact, `slow` runs it at a third speed; seconds left. */
-  readonly fx = { flash: 0, noise: 0, hold: 0, slow: 0 }
+  /** `hold` freezes the floor for a few frames on impact, `slow` runs it at a third speed; seconds left. `dark` 0..1 hides outlines that no light reaches. */
+  readonly fx = { flash: 0, noise: 0, hold: 0, slow: 0, dark: 0 }
   /** The player's own lamp: one for the whole game, floors only set its strength. */
   readonly lamp = new THREE.PointLight(0xffffff, 2, 6, 1.4)
   kit = new Kit()
@@ -176,7 +176,7 @@ export class Game {
     for (const o of [...this.camera.children]) if (o !== this.lamp) this.camera.remove(o)
     this.kit.scene.add(this.camera)
     this.lamp.intensity = 2
-    this.fx.hold = this.fx.slow = 0
+    this.fx.hold = this.fx.slow = this.fx.dark = 0
     const f = make(this)
     this.floor = f
     this.player.place(...f.spawn)
@@ -414,7 +414,7 @@ export class Game {
     this.fx.flash = Math.max(0, this.fx.flash - dt)
     this.fx.noise = Math.max(0, this.fx.noise - dt * 1.6)
     this.kit.shadowTurn(this.dr.level ? 1 : 2)
-    this.dr.render(this.kit.scene, { invert: this.fx.flash > 0 ? 1 : 0, noise: this.fx.noise, time, fade: this.fade })
+    this.dr.render(this.kit.scene, { invert: this.fx.flash > 0 ? 1 : 0, noise: this.fx.noise, time, fade: this.fade, dark: this.fx.dark })
   }
 
   /** What the crosshair is on right now (floors use it for hover highlights). */

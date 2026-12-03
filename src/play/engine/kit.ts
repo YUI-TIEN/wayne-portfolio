@@ -281,7 +281,9 @@ export class Kit {
       g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(5, 5, 502, 150)
       g.lineWidth = 2; g.strokeRect(14, 14, 484, 132)
       g.fillStyle = '#fff'; g.textAlign = 'center'
-      g.font = `800 ${text.length > 9 ? 70 : 92}px "Big Shoulders Stencil", Impact, sans-serif`; g.fillText(text.toUpperCase(), 256, 98)
+      let size = text.length > 9 ? 70 : 92
+      do { g.font = `800 ${size}px "Big Shoulders Stencil", Impact, sans-serif`; size -= 4 } while (size > 24 && g.measureText(text.toUpperCase()).width > 470)
+      g.fillText(text.toUpperCase(), 256, 98)
       g.fillRect(40, 112, 432, 2)
       g.font = '700 22px "Courier Prime", "Courier New", monospace'; g.fillText(sub.toUpperCase(), 256, 138)
     }

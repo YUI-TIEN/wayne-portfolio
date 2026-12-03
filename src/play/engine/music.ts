@@ -4,7 +4,7 @@ import { audioCtx } from './audio'
 // files). A look-ahead scheduler plays 16th-note steps; each floor has a
 // theme: tempo, a chord loop, and which voices play.
 
-export type Theme = 'lobby' | 'bay' | 'roof' | 'foundry' | 'hall' | 'shaft' | 'field' | 'workshop' | 'silent'
+export type Theme = 'lobby' | 'bay' | 'roof' | 'foundry' | 'hall' | 'shaft' | 'field' | 'night' | 'workshop' | 'silent'
 
 interface ThemeDef {
   bpm: number
@@ -67,6 +67,12 @@ const THEMES: Record<Exclude<Theme, 'silent'>, ThemeDef> = {
     bpm: 70,
     chords: [[47, 54, 59, 62, 66], [43, 55, 59, 62, 66], [38, 54, 57, 62, 64], [45, 52, 57, 61, 64]],
     bass: null, hats: null, bell: 0.16, cutoff: 1200,
+  },
+  // Almost nothing: room for footsteps
+  night: {
+    bpm: 44,
+    chords: [[35, 47, 54, 60], [34, 46, 53, 59], [35, 47, 54, 62], [33, 45, 52, 58]],
+    bass: null, hats: null, bell: 0.03, cutoff: 420,
   },
   // A major, small and bright
   workshop: {
