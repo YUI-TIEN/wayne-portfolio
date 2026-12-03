@@ -171,7 +171,7 @@ const solve = {
     await bot(() => {
       const g = window.stack, B = window.B, f = JSON.parse(g.floor.answers.field)
       if (f.held === 'draft') return B.look(g.player.pos.x, 1.2, 8, true)
-      if (f.held) { const q = f.frames.find((x) => x.who === f.held); return B.look(q.x, q.y, q.z, Math.abs(q.x) < 5) }
+      if (f.held) { const q = f.frames.find((x) => x.who === f.held); return B.look(q.x, q.y, q.z, Math.abs(q.x) < 5.6) }
       const s = f.sheets[0]
       if (s) B.look(s.x, s.y, s.z, true)
     }, 120000, ['roof-a', 0.4, 'roof-b', 2.2, 'roof-c', 4, 'roof-d', 6])
@@ -198,22 +198,25 @@ const solve = {
     }, 420000, ['l1-a', 14, 'l1-b', 45, 'l1-c', 125, 'l1-boss', 152, 'l1-boss2', 157, 'l1-boss3', 162, 'l1-boss4', 167])
   },
   async l2() {
-    const good = zh ? ['四十個起霧', '給太陽的公開信'] : ['Forty nights', 'open letter to the sun']
-    for (const g of good) { await use('.', g); await settle() }
-    await page.evaluate(() => { window.T.zone = (o) => { const p = o.getWorldPosition(window.stack.player.pos.clone()); return Math.hypot(p.x, p.z) < 4.5 && window.T.label(o).startsWith('[') } })
-    await sleep(400); await shot('l2-desk')
-    for (let n = 0; n < 10; n++) {
-      if (n === 6) {
-        await sleep(800); await shot('l2-frozen')
-        const persona = zh ? ['價值觀', '寫作風格', '不做哪些'] : ['Values', 'Writing style', 'refuses']
-        const session = zh ? ['留言', '腳本念到', '有誰在場'] : ['backlog', 'place in the script', 'in the room']
-        // Half of them walked over, half thrown.
-        for (const [list, rack] of [[persona, zh ? '人格' : 'Persona'], [session, 'Session']]) for (const [i, m] of list.entries()) { await use(zh ? '抽出模組' : 'Pull out', m); if (i) await toss(rack); else await use((zh ? '放進: ' : 'Rack in: ') + rack); await settle() }
-      }
-      await until(() => window.stack.floor.answers.now !== '', 'a message', 30000)
-      const i = Number(await answer('now')); if (n === 7 || n === 9) { await sleep(250); await shot('l2-recall' + n) }
-      await near('', (i - 1) * 2.1, 'button ' + i); await frames(); await page.keyboard.press('KeyE'); await frames()
+    const look = async () => {
+      for (const who of JSON.parse(await answer('clues'))) { await use(zh ? '\\] (聽|看)' : '\\] (Listen|Look at)', who.replace(/[()]/g, '.')); await sleep(60) }
     }
+    const write = async (n) => {
+      await page.keyboard.press('KeyN'); await until(() => window.stack.mode === 'sheet', 'the notebook', 4000)
+      const slots = JSON.parse(await answer('pages'))[n]
+      for (let k = 0; k < slots.length; k++) { await page.click(`[data-slot="${k}"]`); await page.click(`[data-w="${slots[k]}"]`) }
+      await shot('l2-page' + (n + 1)); await page.click('.case button.primary')
+      await until((k) => window.stack.floor.answers.solved === String(k), 'page ' + (n + 1), 4000, n + 1); await sleep(700)
+    }
+    for (let k = 0; k < 4; k++) { await page.keyboard.press('Digit' + (k + 1)); await sleep(900); await look(); await page.evaluate(() => { const g = window.stack; g.player.place(0, 3, 0) }); await sleep(250); await shot('l2-m' + k); await page.evaluate(() => { const g = window.stack; g.player.place(2.4, -0.2 + 2, -0.9) }); await sleep(250); await shot('l2-r' + k) }
+    // A wrong page says how far off it is, and costs a mistake.
+    await page.keyboard.press('KeyN'); await until(() => window.stack.mode === 'sheet', 'the notebook', 4000)
+    for (const [k, w] of ['otto', 'wren', 'iris', 'marlow'].entries()) { await page.click(`[data-slot="${k}"]`); await page.click(`[data-w="${w}"]`) }
+    await page.click('.case button.primary'); await sleep(200); await shot('l2-wrong')
+    if (!/Two gaps|兩格/.test(await page.$eval('.said', (e) => e.textContent))) throw new Error('a wrong page was not answered')
+    await page.click('.case .actions button:last-child'); await sleep(700)
+    await write(0); await write(1); await look(); await write(2)
+    await use(zh ? '重播一次' : 'Play the night again'); await page.evaluate(() => { window.stack.player.place(0, -4, 0) }); await sleep(5200); await shot('l2-finale')
   },
   async l3() {
     await bot(() => {
@@ -311,7 +314,7 @@ for (const id of ONLY) {
     const miss = await missed()
     console.log(`ok   ${id.padEnd(4)} cleared, ${miss} mistakes, ${fps} fps, ${((Date.now() - t0) / 1000).toFixed(0)}s`)
     // The action floors are played by a bot with human reflexes, which may slip like one.
-    if (miss > (ACTION.includes(id) ? 8 : 0)) throw new Error('a correct play-through was charged ' + miss + ' mistakes')
+    if (miss > (ACTION.includes(id) ? 8 : id === 'l2' ? 1 : 0)) throw new Error('a correct play-through was charged ' + miss + ' mistakes')
   } catch (e) {
     failed++
     console.log(`FAIL ${id.padEnd(4)} [${await mode()}] objective: "${await objective()}"\n  ${e.message}`)

@@ -281,6 +281,19 @@ p { margin: 0; max-width: 64ch; }
 .stats div:first-child { border-left: 0; }
 .stats b { font-family: var(--font-stencil); font-size: clamp(30px, 5vw, 42px); line-height: 1; display: block; font-variant-numeric: tabular-nums; font-weight: 800; }
 .stats span { font-family: var(--font-mono); font-size: 10px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .1em; }
+/* L2 notebook */
+.case { display: grid; gap: 14px; }
+.case .seg { flex-wrap: wrap; }
+.case .report { font-size: 18px; line-height: 2.2; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); padding: 10px 0 14px; }
+.sheet .case button.gap { text-transform: none; letter-spacing: 0; font: inherit; font-weight: 700; line-height: 1.3; padding: 2px 5px; margin: 0; border: 0; border-bottom: 2px solid var(--ink); }
+.sheet .case button.gap.none { color: var(--ink-soft); border-bottom-style: dashed; }
+.sheet .case button.gap[aria-pressed='true'] { background: var(--ink); color: var(--lit); }
+.sheet .case button.gap:disabled { opacity: 1; cursor: default; }
+.wordlist { display: flex; flex-wrap: wrap; gap: 8px; }
+.sheet .wordlist button { text-transform: none; letter-spacing: 0; font-family: var(--font-type); font-size: 15px; font-weight: 700; padding: 8px 12px; text-align: left; }
+.case .said { font-style: italic; min-height: 1.6em; }
+.evidence summary { cursor: pointer; font-weight: 700; }
+.evidence p { margin: 8px 0 0; font-size: 14px; line-height: 1.55; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips span { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .06em; padding: 3px 9px; background: var(--ink); color: var(--lit); }
 .chips span.locked { background: transparent; color: var(--ink-soft); border: 1px dashed var(--ink-soft); padding: 2px 8px; font-weight: 400; }
