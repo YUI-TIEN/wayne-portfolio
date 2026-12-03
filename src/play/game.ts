@@ -180,7 +180,7 @@ export class Game {
     this.player.place(...f.spawn)
     this.ui.floor(f.title)
     this.ui.rail(id, this.save.cleared)
-    this.ui.stats([]); this.ui.steps(null); this.ui.hand(null); this.ui.skipButton(false)
+    this.ui.stats([]); this.ui.steps(null); this.ui.hand(null); this.ui.orders(null); this.ui.skipButton(false)
     // Radio lines are about the floor they were said on; don't carry them across.
     this.ui.clearRadio()
     this.ui.step(); this.ui.hideStepCard(); this.ui.chain(0)
