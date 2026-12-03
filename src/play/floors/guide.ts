@@ -81,14 +81,15 @@ const en: Record<FloorId, Guide> = {
     ],
   },
   l3: {
-    par: 330,
+    par: 240,
     why: 'Every month those seven voices hang up there costs about NT$90,000.',
     steps: [
-      { name: 'Choose how to choose', how: 'Switch on the three checks that matter, then launch the pipeline.', hint: 'The bench on the right wall has six levers. Three describe the voices and where they must run. The other three are noise.' },
-      { name: 'Bring the voices down', how: 'Take a line, find its port, plug it in. If the canary goes bad, pull it straight back out.', hint: 'The map on the left wall reads voice, plug, port. After plugging in, wait for the port lamp to stop blinking.' },
-      { name: 'Contract drift', how: 'The last three ports changed shape. Fit an adapter before the old plug.', hint: 'The shelf with adapters is behind you, near the lift. Match its first shape with the plug of the voice that port belongs to.', boss: true },
+      { name: 'Ring to ring', how: 'Click a ring and the glove pulls you there. Take the first voice, then drop it into the port with the same mark.', hint: 'Aim at a glowing ring and click. At the top you are thrown on upwards: aim at the next ring right away.' },
+      { name: 'Up and down', how: 'From high up, jump and throw on the way down. Falling does not hurt.', hint: 'Rings wind up the shaft in two spirals. If one is blinking or moving, take the other side.' },
+      { name: 'Contract drift', how: 'The ports change places when the siren goes. Look for the mark, not the place.', hint: 'Wait for the siren and the move, then throw: you have about eight seconds before the next one.' },
+      { name: 'The last voice', how: 'It is holding the cloud station up. Take it, jump, and throw while you fall.', hint: 'Before you take it, look down and find the port with its mark. Then pull, run off the edge, and throw.', boss: true },
     ],
-    mistake: 'The wrong speaker, two lines at once, a bad canary left in, or an old plug forced into a new port.', done: 'Seven voices run locally and the meter reads zero.', minutes: '4 to 5',
+    mistake: 'A voice in the wrong port, touching a live wire, or the station landing before the last voice does.', done: 'Seven voices run locally and the meter reads zero.', minutes: '3 to 4',
     result: ['Seven voices moved, and the only thing that changed downstream was the bill.', 'Downstream flickered once or twice. You rolled back, and it recovered.', 'It landed in the end. Someone downstream has questions about this afternoon.'],
     notes: [
       ['Not by ear', 'Comparing dozens of models by listening is slow, and you do not judge the thirtieth the way you judged the first.'],
@@ -204,14 +205,15 @@ const zh: Record<FloorId, Guide> = {
     ],
   },
   l3: {
-    par: 330,
-    why: '七條聲線掛在上面，每個月大約九萬台幣。',
+    par: 240,
+    why: '那七條聲線掛在上面，一個月大約九萬台幣。',
     steps: [
-      { name: '決定怎麼選', how: '打開真正重要的三項評估，然後啟動管線。', hint: '右邊牆的工作檯有六根拉桿。三根在講聲音本身和要在哪裡跑，另外三根是雜訊。' },
-      { name: '把聲線搬下來', how: '拿一條，找到它的 port，插進去。Canary 出錯就馬上拔回來。', hint: '左邊牆上的圖從左到右是聲線、插頭、port。插好之後，等 port 的燈不閃了再搬下一條。' },
-      { name: '合約漂移', how: '最後三個 port 換了形狀。先裝轉接器，再插舊插頭。', hint: '轉接器的架子在你後面、電梯旁邊。看那個 port 屬於哪條聲線，選它插頭形狀的轉接器。', boss: true },
+      { name: '一環接一環', how: '點圓環，手套會把你拉過去。拿到聲線後，丟進同記號的 port。', hint: '瞄準發光的圓環點一下。拉到頂會把你往上拋，馬上瞄下一個。' },
+      { name: '上去，跳下來', how: '太高的時候就跳下去，在半空中丟。摔下來不會受傷。', hint: '圓環是兩條螺旋往上。一邊在閃或在移動，就換另一邊。' },
+      { name: '合約漂移', how: '警報一響，port 就換位置。認記號，不要認位置。', hint: '等警報響、它們換完再丟，離下一次大約有八秒。' },
+      { name: '最後一條聲線', how: '整座雲端站就靠它撐著。拿了就跳，邊掉邊丟。', hint: '拿之前先往下看，找到同記號的 port。然後拿、衝出邊緣、丟。', boss: true },
     ],
-    mistake: '接錯人、一次搬兩條、出錯的 canary 沒拔，或把舊插頭硬塞進新 port。', done: '七條聲線都在本地跑，計費表歸零。', minutes: '4 到 5',
+    mistake: '丟進錯的 port、碰到帶電的橫桿，或整座站比最後一條聲線先落地。', done: '七條聲線都在本地跑，計費表歸零。', minutes: '3 到 4',
     result: ['七條都搬完了，下游唯一的改變是帳單。', '下游閃了一兩次，你退回去，它就恢復了。', '最後還是降落了。下游有人想問今天下午發生什麼事。'],
     notes: [
       ['不靠耳朵', '幾十個模型用聽的來比，又慢又不一致。聽第三十個的標準，跟聽第一個時已經不一樣了。'],

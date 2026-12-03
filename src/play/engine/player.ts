@@ -79,7 +79,7 @@ export class Player {
   update(dt: number, input: Input, bounds: Bounds, colliders: AABB[], platforms: Platform[]) {
     const look = input.takeLook()
     this.yaw -= look.x
-    this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - look.y))
+    this.pitch = Math.max(-1.54, Math.min(1.54, this.pitch - look.y))
     const m = input.move()
     this.fwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw))
     this.right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw))

@@ -162,7 +162,7 @@ async function bot(think, ms, shots = []) {
       if (todo.length && (Date.now() - t0) / 1000 > todo[1]) { await shot(todo[0]); todo.splice(0, 2) }
       await sleep(120)
     }
-    throw new Error('the bot ran out of time')
+    throw new Error('the bot ran out of time ' + await page.evaluate(() => JSON.stringify({ p: window.stack.player.pos, y: window.stack.player.y, g: window.stack.player.grounded, v: window.stack.player.vel }) + window.stack.floor.answers?.field))
   } finally { await page.evaluate(() => { window.botStop = true }) }
 }
 const ACTION = ['roof', 'l1', 'l3', 'l4', 'l5']
@@ -218,37 +218,28 @@ const solve = {
     }
   },
   async l3() {
-    for (const k of zh ? ['情緒起伏', '台灣口音', '本地算力'] : ['Emotional range', 'Taiwanese accent', 'own hardware']) await use((zh ? '切換: ' : 'Toggle: ') + '.*' + k)
-    await use(zh ? '\\] 啟動管線' : '\\] Launch'); await sleep(900); await shot('l3-pipeline')
-    await until((a) => document.getElementById('objText').textContent.includes(a), 'the pipeline', 60000, zh ? '取下一條' : 'Take down')
-    // Read the speaker map off its canvas' source: voice → port pairs are in the port labels once held.
-    const voice = zh ? '聲線' : 'Voice'
-    const glyphOf = (s) => s.match(/[▲■◆]/)[0]
-    let pulls = 0
-    for (let v = 1; v <= 7; v++) {
-      const peek = await page.evaluate((a) => window.stack.kit.interact.map((m) => window.T.peek(m)).find((p) => p.startsWith(a)), `${voice} ${v} `)
-      const g0 = glyphOf(peek)
-      const spk = await page.evaluate((k) => window.T.map[k], v)
-      const drift = await page.evaluate((s) => window.stack.kit.interact.some((m) => window.T.label(m).includes(s) && window.T.peek(m).includes('●')), spk)
-      const fitted = await page.evaluate((s) => window.stack.kit.interact.some((m) => window.T.label(m).includes(s) && /Adapter fitted|轉接器裝好了/.test(window.T.peek(m))), spk)
-      if (drift && !fitted) {
-        if (v === 5) { await sleep(400); await shot('l3-drift') }
-        await use(zh ? '拿轉接器' : 'Take adapter', g0)
-        const ok = await page.evaluate((s) => window.T.port(s), spk); if (!ok) throw new Error('port ' + spk + ' unreachable')
-        await frames(); await page.keyboard.press('KeyE'); await settle()
+    await bot(() => {
+      const g = window.stack, B = window.B, f = JSON.parse(g.floor.answers.field), me = g.camera.position
+      const dist = (q) => Math.hypot(q.x - me.x, q.y - me.y, q.z - me.z)
+      B.hold('KeyW', false)
+      if (f.held) {
+        const p = f.ports.find((q) => q.mark === f.held.mark)
+        const far = dist(p) > 23.5
+        if (far && !f.air) B.look(0, me.y - 1, 0.5); else B.look(p.x, p.y, p.z, p.free && !f.swap)
+        // Not a clear view from this ledge: walk off it.
+        if (!p.free || (far && !f.air) || f.fall >= 0) B.hold('KeyW', true)
+        return
       }
-      await use(zh ? '取下聲線' : 'Take down line', `${voice} ${v} `)
-      const ok = await page.evaluate((s) => window.T.port(s), spk); if (!ok) throw new Error('port ' + spk + ' unreachable')
-      await frames(); await page.keyboard.press('KeyE'); await sleep(250)
-      await until(() => window.stack.mode === 'sheet' || window.stack.floor.answers.alarm !== '' || window.stack.floor.answers.canary === '', 'the canary', 30000)
-      if (await answer('alarm')) {
-        // It failed: pull it out, then plug the same line in again.
-        pulls++; if (pulls === 1) await shot('l3-alarm')
-        if (!await page.evaluate((s) => window.T.port(s), spk)) throw new Error('failing port unreachable')
-        await frames(); await page.keyboard.press('KeyE'); await sleep(900); v--
-      }
-      await frames()
-    }
+      const c = f.cores[0]
+      if (!c) return
+      if (dist(c) < 8 && c.free) return B.look(c.x, c.y, c.z, true)
+      if (f.zip) { const n = f.rings.filter((r) => r.y > me.y + 3 && !r.weak).sort((a, b) => dist(a) - dist(b))[0]; return n ? B.look(n.x, n.y, n.z) : B.look(c.x, c.y, c.z) }
+      // The highest ring in reach that is not above the voice; from a standstill any ring up.
+      const up = f.rings.filter((r) => r.free && !r.weak && dist(r) < 15.5 && r.y > me.y + 0.8 && r.y < c.y - 0.5).sort((a, b) => b.y - a.y)[0]
+      if (me.y > c.y + 3 && !f.air) { B.look(0, me.y - 1, 0.5); B.hold('KeyW', true); return }
+      if (up) return B.look(up.x, up.y, up.z, true)
+      B.look(0, me.y + 1, 0.5); if (!f.air) B.hold('KeyW', true)
+    }, Number(arg('limit', 420)) * 1000, ['l3-a', 2, 'l3-b', 12, 'l3-c', 22, 'l3-d', 32, 'l3-e', 42, 'l3-f', 50, 'l3-g', 55, 'l3-h', 60, 'l3-i', 65, 'l3-j', 70])
   },
   async l4() {
     await bot(() => {
@@ -313,12 +304,6 @@ for (const id of ONLY) {
     await page.click('#sheetBody button.primary'); await sleep(1100)
     const fps = await page.evaluate(() => new Promise((r) => { let n = 0; const t = performance.now(); const f = () => { n++; performance.now() - t < 1500 ? requestAnimationFrame(f) : r(Math.round(n / 1.5)) }; f() }))
     await shot(id + '-start')
-    if (id === 'l3') await page.evaluate(() => {
-      // The speaker map as drawn on the wall: ports carry their voice once solved, so read the pairing from the floor's own ports.
-      window.T.port = (s) => window.T.aim(window.stack.kit.interact.find((m) => m.userData.spk === s))
-      window.T.map = window.stack.floor.answers
-      for (const m of window.stack.kit.interact) { const k = window.T.label(m).match(/([A-Z]\d)$/); if (k) m.userData.spk = k[1] }
-    })
     // Every field note can be walked to and read, and reading one gives control back.
     for (let i = 0; i < 3; i++) { await use(zh ? '\] 現場筆記' : '\] Field note'); await until(() => window.stack.mode === 'sheet', 'field note ' + (i + 1), 4000); await page.click('#sheetBody button.primary'); await sleep(150) }
     await page.evaluate(() => { const g = window.stack; g.player.place(...g.floor.spawn) })
