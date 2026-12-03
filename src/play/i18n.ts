@@ -75,7 +75,7 @@ export interface Strings {
   // radio (Wayne)
   radio: {
     hello: string[]; lift: Record<FloorId, string>; after: string[]; all: string[];
-    firstOk: string; firstMiss: string; firstGuard: string; 
+    firstOk: string; firstMiss: string; firstGuard: string; zip: string
   }
 }
 
@@ -255,6 +255,7 @@ const en: Strings = {
     },
     after: ['One more floor done. Its rules are in the binder by the lift.'],
     all: ['That was all six floors. You can run this place without me now, and that was the point.', 'One more thing: check the lift again.'],
+    zip: 'At the top of a pull you keep your speed. Look for the next ring before you start to fall.',
     firstOk: "Good. That's the whole job: the right request to the right system.",
     firstMiss: 'Happens. Read why, then keep going.',
     firstGuard: 'That is a rule holding. All five rules came from real incidents.',
@@ -438,6 +439,7 @@ const zhTw: Strings = {
     },
     after: ['又完成一層。那層的規則，收在電梯旁的活頁夾裡。'],
     all: ['六層都走完了。現在沒有我，你也能把這裡顧好，這就是交接的意思。', '還有一件事：再去看一下電梯。'],
+    zip: '拉到頂的時候速度會留著。在開始往下掉之前，先找好下一個圓環。',
     firstOk: '很好，這就是整份工作：對的請求，送到對的系統。',
     firstMiss: '難免的。看一下原因，繼續。',
     firstGuard: '這就是規則守住了。這五條規則，每一條都來自真實事故。',
